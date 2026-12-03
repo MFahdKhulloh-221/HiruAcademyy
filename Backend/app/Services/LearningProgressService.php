@@ -45,11 +45,11 @@ class LearningProgressService
         };
     }
 
-    public function miniEligible(User $user, Program $program): bool
+    public function miniEligible(User $user, Program $program, ?array $learning = null): bool
     {
         return $program->family === 'jlpt'
             && in_array($program->code, ['n5', 'n4', 'n3', 'n2'], true)
-            && in_array($program->code, app(EntitlementService::class)->effectiveAccess($user)['replay_levels'], true);
+            && (($learning ?? app(EntitlementService::class)->effectiveAccess($user)['learning'])[$program->code] ?? null) === 'full';
     }
 
     public function progress(User $user, Program $program, Chapter $chapter): array
@@ -197,14 +197,13 @@ class LearningProgressService
         $miniAttempts = LearningAttempt::where('user_id', $user->id)->whereIn('chapter_id', $chapters->modelKeys())
             ->where('kind', 'mini')->where('status', 'completed')->orderBy('id')->get()
             ->map(fn ($attempt) => $attempt->makeVisible(['content_snapshot', 'result_snapshot'])->toArray())->groupBy('chapter_id');
-        $replayLevels = app(EntitlementService::class)->effectiveAccess($user)['replay_levels'];
+        $learning = app(EntitlementService::class)->effectiveAccess($user)['learning'];
         $result = [];
         foreach ($chapters as $chapter) {
-            $result[$chapter->id] = $this->assemble($programs->get($chapter->program_id), $chapter, $resources[$chapter->id], $completions,
+            $program = $programs->get($chapter->program_id);
+            $result[$chapter->id] = $this->assemble($program, $chapter, $resources[$chapter->id], $completions,
                 ! $chapter->readingPassages->contains(fn ($passage) => $passage->questions->isEmpty()),
-                $programs->get($chapter->program_id)->family === 'jlpt'
-                    && in_array($programs->get($chapter->program_id)->code, ['n5', 'n4', 'n3', 'n2'], true)
-                    && in_array($programs->get($chapter->program_id)->code, $replayLevels, true),
+                $this->miniEligible($user, $program, $learning),
                 $this->miniCompletionEvidence($user->id, $chapter->id, $chapter->miniCheckpointQuestions->toArray(),
                     $miniAttempts->get($chapter->id, collect())->all()) !== null,
                 $miniAttempts->has($chapter->id));

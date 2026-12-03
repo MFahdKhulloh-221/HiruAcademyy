@@ -270,7 +270,7 @@ test("Mini list loading, retry, empty, single and HTTP failures", async ({ page 
 
 test.describe("Mini learning regression — mock API only, no backend or DB", () => {
   test.setTimeout(60000);
-  test("full learning access without Mini entitlement stays locked despite completed activities", async ({ page }) => {
+  test("backend Mini Checkpoint denial stays locked despite completed activities", async ({ page }) => {
     const api = await mockMiniApi(page, 1, { miniEligible: false });
     await page.goto("/login");
     await loginMini(page, api.users.A.email);
@@ -278,7 +278,7 @@ test.describe("Mini learning regression — mock API only, no backend or DB", ()
     await expect(page.getByRole("button", { name: "Mulai Mini Checkpoint", exact: true })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Terkunci", exact: true }).first()).toBeVisible();
     await page.getByRole("button", { name: "Terkunci", exact: true }).first().click();
-    await expect(page.getByRole("dialog")).toContainText("Khusus member Belajar dengan Sensei. Mini Checkpoint tersedia untuk N5, N4, N3, dan N2.");
+    await expect(page.getByRole("dialog")).toContainText("Mini Checkpoint tersedia untuk level N5–N2 dengan akses aktif Belajar Mandiri (LMS) atau Belajar dengan Sensei (LMS + Sensei).");
   });
 
   test("unlocked N5/N4 reuse catalog and preserve autosave, resume, submit and canonical result", async ({ page }) => {

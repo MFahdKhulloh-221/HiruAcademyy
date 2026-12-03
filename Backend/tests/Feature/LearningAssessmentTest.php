@@ -263,29 +263,37 @@ class LearningAssessmentTest extends TestCase
         $this->postJson($this->base.'/attempts', ['kind' => 'mini', 'session' => 1, 'part' => 1])->assertUnprocessable();
     }
 
-    public function test_mini_requires_active_sensei_level_access_on_every_attempt_endpoint(): void
+    public function test_mini_accepts_both_paid_plans_and_rejects_inactive_grants_on_every_attempt_endpoint(): void
     {
         $this->withoutMiddleware(ThrottleRequests::class);
         $this->prerequisites(true);
-        MiniCheckpointQuestion::create($this->question(['chapter_id' => $this->chapter->id, 'session' => 1, 'part' => 1, 'duration_minutes' => 5, 'passing_score' => 50]));
+        $question = MiniCheckpointQuestion::create($this->question(['chapter_id' => $this->chapter->id, 'session' => 1, 'part' => 1, 'duration_minutes' => 5, 'passing_score' => 50]));
+        $grant = AccessGrant::where('user_id', $this->student->id)->firstOrFail();
+        $this->getJson($this->base.'/progress')->assertOk()->assertJsonPath('data.mini_unlocked', true);
+        $grant->update(['plan_code' => 'lms']);
+        $this->getJson($this->base.'/progress')->assertOk()->assertJsonPath('data.mini_eligible', true)->assertJsonPath('data.mini_unlocked', true);
+        $program = $this->chapter->program;
+        $dashboardProgress = app(LearningProgressService::class)->batch($this->student, $this->chapter->newCollection([$this->chapter]), $program->newCollection([$program])->keyBy('id'));
+        $this->assertTrue($dashboardProgress[$this->chapter->id]['mini_unlocked']);
+        $eligibility = app(\App\Services\ProgramAchievementEligibility::class);
+        $this->assertSame('mini_incomplete', $eligibility->evaluate($this->student, $program)['reason']);
         $attempt = $this->start('mini');
         $url = $this->base.'/attempts/'.$attempt['id'];
-        $grant = AccessGrant::where('user_id', $this->student->id)->firstOrFail();
-        foreach (['free', 'lms', 'expired', 'future', 'inactive'] as $state) {
-            $grant->update(['plan_code' => $state === 'lms' ? 'lms' : 'sensei', 'status' => in_array($state, ['free', 'inactive']) ? 'inactive' : 'active', 'starts_at' => $state === 'future' ? now()->addDay() : now()->subDays(3), 'ends_at' => $state === 'expired' ? now()->subDay() : now()->addDays(3)]);
+        $this->getJson($this->base.'/attempts/current?kind=mini')->assertOk()->assertJsonPath('data.id', $attempt['id']);
+        $this->getJson($url)->assertOk();
+        $this->postJson($url.'/submit', ['answers' => [$question->id => 'B'], 'revision' => 0])->assertOk()->assertJsonPath('data.result.passed', true);
+        $this->assertTrue($eligibility->evaluate($this->student, $program)['eligible']);
+        $this->getJson($url.'/review')->assertOk();
+        foreach (['expired', 'future', 'inactive'] as $state) {
+            $grant->update(['status' => $state === 'inactive' ? 'inactive' : 'active', 'starts_at' => $state === 'future' ? now()->addDay() : now()->subDays(3), 'ends_at' => $state === 'expired' ? now()->subDay() : now()->addDays(3)]);
             $this->getJson($this->base.'/progress')->assertOk()->assertJsonPath('data.mini_eligible', false)->assertJsonPath('data.mini_unlocked', false);
             $this->postJson($this->base.'/attempts', ['kind' => 'mini', 'session' => 1, 'part' => 1])->assertForbidden();
+            $this->getJson($this->base.'/attempts/current?kind=mini')->assertForbidden();
             $this->getJson($url)->assertForbidden();
             $this->getJson($url.'/review')->assertForbidden();
             $this->putJson($url.'/answers', ['answers' => [], 'revision' => 0])->assertForbidden();
             $this->postJson($url.'/submit', ['answers' => [], 'revision' => 0])->assertForbidden();
         }
-        $grant->update(['plan_code' => 'sensei', 'status' => 'active', 'starts_at' => now()->subDay(), 'ends_at' => now()->addDay()]);
-        $this->getJson($this->base.'/progress')->assertJsonPath('data.mini_eligible', true)->assertJsonPath('data.mini_unlocked', true);
-        $this->getJson($url)->assertOk();
-        $this->postJson($url.'/submit', ['answers' => [], 'revision' => 0])->assertOk();
-        $grant->update(['ends_at' => now()->subDay(), 'starts_at' => now()->subDays(2)]);
-        $this->getJson($url.'/review')->assertForbidden();
     }
 
     public function test_mini_admin_publication_and_student_access_reject_unsupported_programs(): void

@@ -119,7 +119,7 @@ export function MiniCheckpointScreen({ membership = "sensei", resolvedCatalog }:
                 <div>
                   <h3>{context.program.name} • Mini Checkpoint Chapter {context.chapter.chapter_number}</h3>
                   <p>
-                    {context.chapter.title} • {unlocked ? "Seluruh aktivitas chapter telah selesai" : context.progress?.mini_eligible === false ? "Khusus member Belajar dengan Sensei. Mini Checkpoint tersedia untuk N5, N4, N3, dan N2." : !["full", "preview"].includes(context.chapter.access) ? "Mini Checkpoint belum dapat dibuka karena chapter ini belum termasuk dalam akses belajarmu." : "Selesaikan seluruh aktivitas chapter untuk membuka"}
+                    {context.chapter.title} • {unlocked ? "Seluruh aktivitas chapter telah selesai" : context.progress?.mini_eligible === false ? "Mini Checkpoint tersedia untuk level N5–N2 dengan akses aktif Belajar Mandiri (LMS) atau Belajar dengan Sensei (LMS + Sensei)." : !["full", "preview"].includes(context.chapter.access) ? "Mini Checkpoint belum dapat dibuka karena chapter ini belum termasuk dalam akses belajarmu." : "Selesaikan seluruh aktivitas chapter untuk membuka"}
                   </p>
                 </div>
               </div>

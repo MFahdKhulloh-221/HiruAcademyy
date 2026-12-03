@@ -64,30 +64,31 @@ final class MiniAccessTest extends TestCase
     public static function eligibilityCases(): array
     {
         return [
-            'sensei n5' => ['jlpt', 'n5', ['n5'], true],
-            'sensei n4' => ['jlpt', 'n4', ['n5', 'n4'], true],
-            'sensei n3' => ['jlpt', 'n3', ['n5', 'n4', 'n3'], true],
-            'sensei n2' => ['jlpt', 'n2', ['n5', 'n4', 'n3', 'n2'], true],
-            'no grants' => ['jlpt', 'n5', [], false],
-            'other replay level only' => ['jlpt', 'n3', ['n5', 'n4'], false],
-            'n1 excluded even with replay' => ['jlpt', 'n1', ['n1'], false],
-            'foundation excluded' => ['foundation', 'n5', ['n5'], false],
-            'ssw excluded' => ['ssw', 'ssw-food', ['ssw-food'], false],
-            'interview excluded' => ['interview', 'interview', ['interview'], false],
-            'unknown jlpt level excluded' => ['jlpt', 'n6', ['n6'], false],
-            'level comparison is strict' => ['jlpt', 'n5', ['N5'], false],
+            'lms n4 without replay' => ['jlpt', 'n4', ['n4' => 'full'], [], true],
+            'sensei n5' => ['jlpt', 'n5', ['n5' => 'full'], ['n5'], true],
+            'sensei n3' => ['jlpt', 'n3', ['n3' => 'full'], ['n3'], true],
+            'lms n2 without replay' => ['jlpt', 'n2', ['n2' => 'full'], [], true],
+            'free preview' => ['jlpt', 'n5', ['n5' => 'preview'], [], false],
+            'replay is not enough' => ['jlpt', 'n3', ['n3' => 'preview'], ['n3'], false],
+            'other level only' => ['jlpt', 'n3', ['n4' => 'full'], [], false],
+            'n1 excluded' => ['jlpt', 'n1', ['n1' => 'full'], ['n1'], false],
+            'foundation excluded' => ['foundation', 'n5', ['n5' => 'full'], [], false],
+            'ssw excluded' => ['ssw', 'ssw-food', ['ssw-food' => 'full'], [], false],
+            'interview excluded' => ['interview', 'interview', ['interview' => 'full'], [], false],
+            'unknown jlpt level excluded' => ['jlpt', 'n6', ['n6' => 'full'], [], false],
+            'level comparison is strict' => ['jlpt', 'n5', ['N5' => 'full'], [], false],
         ];
     }
 
     #[DataProvider('eligibilityCases')]
-    public function test_real_mini_eligibility_uses_effective_replay_levels(string $family, string $code, array $replayLevels, bool $expected): void
+    public function test_mini_eligibility_requires_full_learning_access(string $family, string $code, array $learning, array $replayLevels, bool $expected): void
     {
         $user = $this->user();
         $program = new Program(['family' => $family, 'code' => $code]);
         $entitlements = Mockery::mock(EntitlementService::class);
         if ($family === 'jlpt' && in_array($code, ['n5', 'n4', 'n3', 'n2'], true)) {
             $entitlements->shouldReceive('effectiveAccess')->once()->with($user)->andReturn([
-                'learning' => [$code => 'full'],
+                'learning' => $learning,
                 'replay_levels' => $replayLevels,
                 'source_grants' => [],
             ]);
