@@ -15,6 +15,50 @@
 .actionGrid { display:grid; grid-template-columns:repeat(2, auto); gap:6px; }
 .actionGrid :global(.button) { display:flex; align-items:center; justify-content:center; gap:6px; min-height:44px; }
 .actionGrid :global(.button):last-child { color:#b42318; }
+.collectionGrid, .collectionStats { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.collectionStats { margin: 0 0 24px; }
+.collectionStats > div, .collectionCard { border: 1px solid var(--line, #dfe2e8); border-radius: 14px; background: #fff; padding: 18px; }
+.collectionStats dt, .publication dt, .publication p, .otherCollection p { color: #526078; font-size: 13px; }
+.collectionStats dd, .publication dd { margin: 0; color: var(--navy); font-weight: 800; font-variant-numeric: tabular-nums; }
+.collectionStats dd { font-size: 26px; }
+.collectionCard { display: grid; gap: 12px; min-width: 0; }
+.collectionCard > :global(.button) { justify-self: start; }
+.collectionCardTop { display: flex; align-items: center; gap: 8px; }
+.folder { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: 10px; background: #edf0fa; color: var(--navy, #172033); font-size: 24px; }
+.position { display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 13px; }
+.position select { min-height: 44px; min-width: 44px; border: 1px solid var(--line, #dfe2e8); border-radius: 8px; padding: 0 8px; background: #fff; }
+.iconButton:global(.button) { display: inline-grid; place-items: center; width: 44px; height: 44px; min-width: 44px; padding: 0; flex: none; }
+.collectionCard h2 { margin: 0; color: var(--navy); font-size: 2rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.collectionCard h2 span { display: block; font-size: 14px; margin-bottom: 4px; }
+.publication { display: grid; gap: 8px; }
+.publication p, .otherCollection p { margin: 0; }
+.publication dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.publication dd { font-size: 20px; }
+.publication progress { display: block; width: 100%; height: 8px; accent-color: var(--navy, #172033); }
+.otherCollection { margin-top: 16px; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.otherCollection h2 { margin-bottom: 4px; font-size: 18px; }
+.otherCollection .publication { grid-column: 1 / -1; }
+.otherCollection > :global(.button) { grid-column: 1 / -1; }
+.packageTable :global(.admin-data-table) { min-width: 760px; }
+.workspace .packageTable :global(.admin-data-table th), .workspace .packageTable :global(.admin-data-table td) { padding: 8px; }
+.packageTable .toolbar { margin-bottom: 12px; }
+.questionCounts { display: block; color: #526078; }
+.packageMenu { position: fixed; inset: clamp(8px, var(--menu-top, 8px), calc(100dvh - min(290px, 100dvh - 8px))) var(--menu-right, 8px) auto auto; margin: 0; width: 240px; max-width: calc(100vw - 16px); max-height: min(280px, calc(100dvh - 16px)); overflow-y: auto; padding: 8px; border: 1px solid var(--line, #dfe2e8); border-radius: 12px; background: #fff; color: var(--navy); box-shadow: 0 8px 28px #0002; }
+.packageMenu:popover-open { display: grid; gap: 4px; }
+.packageMenu button:global(.button) { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 44px; width: 100%; white-space: normal; }
+.packageMenu button:last-child { color: #b42318; }
+@media (min-width: 640px) {
+  .collectionGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .collectionStats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .otherCollection { grid-template-columns: auto 1fr auto; }
+  .otherCollection .publication { grid-column: 2; grid-row: 2; }
+  .otherCollection > :global(.button) { grid-column: 3; grid-row: 1 / span 2; }
+}
+@media (min-width: 1024px) {
+  .collectionGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .otherCollection { grid-template-columns: auto minmax(130px, 1fr) minmax(170px, 1fr) auto; }
+  .otherCollection .publication, .otherCollection > :global(.button) { grid-column: auto; grid-row: auto; }
+}
 .accessBadge { display: inline-flex; padding: 6px 10px; border-radius: 999px; background: var(--soft); color: var(--navy); font-weight: 700; white-space: nowrap; }
 .summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 360px; white-space: normal; }
 .packageFields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }

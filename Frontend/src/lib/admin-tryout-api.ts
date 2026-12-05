@@ -4,15 +4,17 @@ import type { TryOutSessionDurations } from "@/lib/admin-assessment-store";
 import { passageBlocksBody, passageBlocksError } from "@/lib/assessment-passage-blocks";
 import { assessmentSessions, normalizeTryOutDurations, tryOutTimingSessions } from "@/lib/assessment-attempt";
 import { jlptTryoutSessions as assessmentSessionLabels } from "@/lib/tryout-mock";
-import { tryOutTimingError, assessmentImageError, assessmentPointValueError, assessmentQuestionLocation, type AssessmentImage, type AdminAssessment, type AdminAssessmentQuestion } from "@/components/admin-assessment-fixtures";
+import { tryOutTimingError, assessmentImageError, assessmentPointValueError, assessmentQuestionLocation, type AssessmentImage, type AdminAssessment, type AdminAssessmentQuestion, type AdminAssessmentSummary } from "@/components/admin-assessment-fixtures";
 
 export type AdminTryOut = AdminAssessment & { sessionPassingScores?: Record<string, number> | null };
 type Question = AssessmentImage & { passage_id?: number | null; instruction?: string | null; japanese?: AdminAssessmentQuestion["japanese"] | null; id: number; session: string; question: string; options: Record<string, string>; correct_option: string; explanation: string | null; reading_passage: string | null; audio_url: string | null; point_value: number; sort_order: number; status: string };
-export type TryOutCollection = { id: number; year: number; sort_order: number };
+export type TryOutCollectionCounts = { package_count: number; published_count: number; draft_count: number; levels: string[] };
+export type TryOutCollection = TryOutCollectionCounts & { id: number; year: number; sort_order: number };
+export type TryOutCollections = { data: TryOutCollection[]; other: TryOutCollectionCounts };
 const collectionsPath = "/api/admin/try-out-collections";
 export async function loadTryOutCollections(signal?: AbortSignal) {
   try {
-    return (await apiRequest<{ data: TryOutCollection[] }>(collectionsPath, { signal })).data;
+    return await apiRequest<TryOutCollections>(collectionsPath, { signal });
   } catch (cause) {
     if (cause instanceof ApiError && cause.status >= 500) {
       throw new ApiError(cause.status, {}, `Server mengembalikan HTTP ${cause.status}. Periksa log Laravel dan status migration koleksi Try Out.`);
@@ -21,19 +23,56 @@ export async function loadTryOutCollections(signal?: AbortSignal) {
   }
 }
 export async function saveTryOutCollection(id: number | undefined, settings: Partial<Pick<TryOutCollection, "year" | "sort_order">>) {
-  return (await apiRequest<{ data: TryOutCollection[] }>(id === undefined ? collectionsPath : `${collectionsPath}/${id}`, { method: id === undefined ? "POST" : "PATCH", body: JSON.stringify(settings) })).data;
+  return apiRequest<TryOutCollections>(id === undefined ? collectionsPath : `${collectionsPath}/${id}`, { method: id === undefined ? "POST" : "PATCH", body: JSON.stringify(settings) });
 }
 
-type Assessment = { collection_id?: number | null; builder_capabilities?: { images: boolean; decimal_points: boolean }; studio_revision?: string; passages?: ({ id: number; title: string; body: string; blocks?: AssessmentPassageBlock[] | null } & AssessmentImage)[]; access_type?: "free" | "membership"; max_score: number; sort_order: number; session_passing_scores: Record<string, number> | null; id: number; program_id: number; title: string; status: string; total_passing_score: number | null; duration_minutes?: number | null; session_duration_minutes?: Partial<TryOutSessionDurations & Record<"grammar" | "reading", number>> | null; break_duration_minutes?: number | null; questions?: Question[] };
+type Assessment = { level?: string; program_name?: string; question_count?: number; published_question_count?: number; collection_id?: number | null; builder_capabilities?: { images: boolean; decimal_points: boolean }; studio_revision?: string; passages?: ({ id: number; title: string; body: string; blocks?: AssessmentPassageBlock[] | null } & AssessmentImage)[]; access_type?: "free" | "membership"; max_score: number; sort_order: number; session_passing_scores: Record<string, number> | null; id: number; program_id: number; title: string; status: string; total_passing_score: number | null; duration_minutes?: number | null; session_duration_minutes?: Partial<TryOutSessionDurations & Record<"grammar" | "reading", number>> | null; break_duration_minutes?: number | null; questions?: Question[] };
 export function adminAssessmentApi(kind: "tryout" | "checkpoint" = "tryout") {
 const endpoint = kind === "checkpoint" ? "/api/admin/checkpoint-packages" : "/api/admin/try-outs";
 const title = kind === "checkpoint" ? "Checkpoint" : "Try Out";
-async function loadAdminTryOuts(signal?: AbortSignal): Promise<AdminTryOut[]> {
-  const [catalog, programs] = await Promise.all([apiRequest<{ data: Assessment[] }>(endpoint, { signal }), apiRequest<{ data: { id: number; code: string }[] }>("/api/admin/programs", { signal })]);
-  return Promise.all(catalog.data.map(async item => {
+function mapSettings(data: Assessment, level = data.level ?? ""): Omit<AdminAssessmentSummary, "questionCount" | "publishedQuestionCount"> {
+  const durations = normalizeTryOutDurations(data.session_duration_minutes ?? undefined);
+  return {
+    id: String(data.id), kind, title: data.title, context: level.toUpperCase(), chapter: "", session: "", part: "",
+    accessType: data.access_type ?? "membership", duration: data.duration_minutes == null ? "" : String(data.duration_minutes),
+    ...(kind === "tryout" ? {
+      collectionId: data.collection_id ?? null,
+      sessionDurationMinutes: Object.fromEntries(tryOutTimingSessions.map(session => [session, durations[session] == null ? "" : String(durations[session])])) as AdminAssessment["sessionDurationMinutes"],
+      breakDurationMinutes: data.break_duration_minutes == null ? "" : String(data.break_duration_minutes),
+    } : {}),
+    sessionPassingScores: data.session_passing_scores, maxScore: String(data.max_score),
+    passingScore: data.total_passing_score === null ? "" : String(data.total_passing_score), order: String(data.sort_order),
+    status: data.status === "published" ? "Published" : "Draft",
+  };
+}
+function mapDetail(data: Assessment, level?: string): AdminTryOut {
+  if (kind === "tryout" && (!Array.isArray(data.questions) || !Array.isArray(data.passages) || !data.studio_revision)) throw new Error("Detail paket Try Out tidak lengkap.");
+  const settings = mapSettings(data, level);
+  return { ...settings, builderCapabilities: kind === "tryout" ? { images: data.builder_capabilities?.images === true, decimal_points: data.builder_capabilities?.decimal_points === true } : undefined, studioRevision: data.studio_revision, passages: (data.passages ?? []).map(passage => ({ ...passage, id: String(passage.id) })), questions: (data.questions ?? []).map(question => ({ ...(kind === "tryout" ? { image: question.image, image_alt: question.image_alt, image_position: question.image_position, image_resolved_url: question.image_resolved_url } : {}), passageId: question.passage_id == null ? null : String(question.passage_id), id: String(question.id), section: assessmentSessionLabels[assessmentSessions.indexOf(question.session as typeof assessmentSessions[number])] ?? "", type: question.session === "audio" ? "Audio" : question.session === "reading" ? "Reading" : "Multiple choice", prompt: question.question, instruction: question.instruction ?? "", japanese: question.japanese ?? undefined, answers: ["A", "B", "C", "D"].map(option => question.options[option]), correctAnswer: ["A", "B", "C", "D"].indexOf(question.correct_option), explanation: question.explanation ?? "", passage: question.reading_passage ?? "", file: null, order: String(question.sort_order), status: question.status === "published" ? "Published" : "Draft", audioUrl: question.audio_url ?? "", pointValue: question.point_value })) };
+}
+async function loadAdminTryOuts(signal?: AbortSignal, collection?: number | null, search = ""): Promise<AdminAssessmentSummary[]> {
+  const params = new URLSearchParams();
+  if (collection !== undefined) params.set("collection", collection === null ? "other" : String(collection));
+  if (search) params.set("search", search);
+  const { data } = await apiRequest<{ data: Assessment[] }>(`${endpoint}${params.size ? `?${params}` : ""}`, { signal });
+  return data.map(item => ({ ...mapSettings(item), programName: item.program_name, questionCount: item.question_count ?? 0, publishedQuestionCount: item.published_question_count ?? 0 }));
+}
+async function loadAdminTryOutDetail(id: string, signal?: AbortSignal) {
+  const { data } = await apiRequest<{ data: Assessment }>(`${endpoint}/${id}`, { signal });
+  return mapDetail(data);
+}
+async function loadFullAssessments(signal?: AbortSignal): Promise<AdminTryOut[]> {
+  if (kind === "tryout") {
+    const packages = await loadAdminTryOuts(signal);
+    return Promise.all(packages.map(item => loadAdminTryOutDetail(item.id, signal)));
+  }
+  const [{ data }, programs] = await Promise.all([
+    apiRequest<{ data: Assessment[] }>(endpoint, { signal }),
+    apiRequest<{ data: { id: number; code: string }[] }>("/api/admin/programs", { signal }),
+  ]);
+  return Promise.all(data.map(async item => {
     const { data } = await apiRequest<{ data: Assessment }>(`${endpoint}/${item.id}`, { signal });
-    const durations = normalizeTryOutDurations(data.session_duration_minutes ?? undefined);
-    return { ...(kind === "tryout" ? { collectionId: data.collection_id ?? null } : {}), builderCapabilities: kind === "tryout" ? { images: data.builder_capabilities?.images === true, decimal_points: data.builder_capabilities?.decimal_points === true } : undefined, studioRevision: data.studio_revision, passages: (data.passages ?? []).map(passage => ({ ...passage, id: String(passage.id) })), accessType: data.access_type ?? "membership", id: String(data.id), kind, title: data.title, context: programs.data.find(program => program.id === data.program_id)?.code.toUpperCase() ?? "", chapter: "", session: "", part: "", duration: data.duration_minutes == null ? "" : String(data.duration_minutes), ...(kind === "tryout" ? { sessionDurationMinutes: Object.fromEntries(tryOutTimingSessions.map(session => [session, durations[session] == null ? "" : String(durations[session])])) as AdminAssessment["sessionDurationMinutes"], breakDurationMinutes: data.break_duration_minutes == null ? "" : String(data.break_duration_minutes) } : {}), sessionPassingScores: data.session_passing_scores, maxScore: String(data.max_score), passingScore: data.total_passing_score === null ? "" : String(data.total_passing_score), order: String(data.sort_order), status: data.status === "published" ? "Published" : "Draft", questions: (data.questions ?? []).map(question => ({ ...(kind === "tryout" ? { image: question.image, image_alt: question.image_alt, image_position: question.image_position, image_resolved_url: question.image_resolved_url } : {}), passageId: question.passage_id == null ? null : String(question.passage_id), id: String(question.id), section: assessmentSessionLabels[assessmentSessions.indexOf(question.session as typeof assessmentSessions[number])] ?? "", type: question.session === "audio" ? "Audio" : question.session === "reading" ? "Reading" : "Multiple choice", prompt: question.question, instruction: question.instruction ?? "", japanese: question.japanese ?? undefined, answers: ["A", "B", "C", "D"].map(option => question.options[option]), correctAnswer: ["A", "B", "C", "D"].indexOf(question.correct_option), explanation: question.explanation ?? "", passage: question.reading_passage ?? "", file: null, order: String(question.sort_order), status: question.status === "published" ? "Published" : "Draft", audioUrl: question.audio_url ?? "", pointValue: question.point_value })) };
+    return mapDetail(data, programs.data.find(program => program.id === data.program_id)?.code ?? "");
   }));
 }
 function imagePayload(content: AssessmentImage) {
@@ -64,6 +103,10 @@ function adminTryOutError(cause: unknown, item?: AdminAssessment) {
   return cause.message;
 }
 async function saveAdminTryOut(item: AdminTryOut, baseline?: AdminTryOut) {
+  const existing = /^\d+$/.test(item.id);
+  if (kind === "tryout" && existing && (!(baseline ?? item).studioRevision || !Array.isArray(item.questions) || !Array.isArray(item.passages))) {
+    throw new Error("Detail paket Try Out tidak lengkap. Buka kembali paket sebelum menyimpan.");
+  }
   const { data: programs } = await apiRequest<{ data: { id: number; code: string }[] }>("/api/admin/programs");
   const program = programs.find(program => program.code.toUpperCase() === item.context);
   if (!program) throw new ApiError(422);
@@ -79,23 +122,22 @@ async function saveAdminTryOut(item: AdminTryOut, baseline?: AdminTryOut) {
   }
   const images = kind === "tryout" && item.builderCapabilities?.images === true;
   if (images && [...item.questions, ...item.passages ?? []].some(content => assessmentImageError(content))) throw new Error("Isi teks alternatif gambar dan pilih posisi gambar yang valid sebelum menyimpan.");
-  const existing = /^\d+$/.test(item.id);
   const path = `${endpoint}${existing ? `/${item.id}` : ""}`;
   const settings = { access_type: item.accessType ?? "membership", program_id: program.id, title: item.title, max_score: Number(item.maxScore), sort_order: Number(item.order), ...(item.sessionPassingScores !== undefined ? { session_passing_scores: item.sessionPassingScores } : {}), status: item.status.toLowerCase(), ...(kind === "tryout" ? { collection_id: item.collectionId ?? null, session_duration_minutes: Object.fromEntries(tryOutTimingSessions.map(session => [session, Number(item.sessionDurationMinutes![session])])), break_duration_minutes: Number(item.breakDurationMinutes) } : { duration_minutes: item.duration === "" ? null : Number(item.duration) }), total_passing_score: item.passingScore === "" ? null : Number(item.passingScore) };
   const id = existing ? item.id : String((await apiRequest<{ data: Assessment }>(path, { method: "POST", body: JSON.stringify({ ...settings, status: "draft" }) })).data.id);
   const revision = existing ? baseline?.studioRevision ?? item.studioRevision : (await apiRequest<{ data: Assessment }>(`${endpoint}/${id}`)).data.studio_revision;
-  await apiRequest(`${endpoint}/${id}/studio`, { method: "PUT", body: JSON.stringify({
+  const { data } = await apiRequest<{ data: Assessment }>(`${endpoint}/${id}/studio`, { method: "PUT", body: JSON.stringify({
     revision, settings, passages: (item.passages ?? []).map(passage => ({ id: passage.id, title: passage.title, body: kind === "tryout" && passage.blocks != null ? passageBlocksBody(passage.blocks) : passage.body, ...(images ? imagePayload(passage.blocks != null ? {} : passage) : {}), ...(kind === "tryout" && passage.blocks !== undefined ? { blocks: passage.blocks?.map(block => block.type === "text" ? { type: block.type, text: block.text } : { type: block.type, image: block.image, image_alt: block.image_alt.trim() }) ?? null } : {}) })), questions: item.questions.map(question => ({ id: question.id, content: { ...questionPayload(question), ...(images ? imagePayload(question) : {}) } })),
     deleted_question_ids: (baseline?.questions ?? []).filter(question => !item.questions.some(current => current.id === question.id)).map(question => Number(question.id)),
     deleted_passage_ids: (baseline?.passages ?? []).filter(passage => !item.passages?.some(current => current.id === passage.id)).map(passage => Number(passage.id)),
   }) });
-  return { id, rows: await loadAdminTryOuts() };
+  return kind === "tryout" ? { id, item: mapDetail(data) } : { id, rows: await loadFullAssessments() };
 }
 async function deleteAdminTryOut(id: string, question?: AdminAssessmentQuestion) {
   await apiRequest(`${endpoint}/${id}${question ? `/questions/${question.id}` : ""}`, { method: "DELETE" });
-  return loadAdminTryOuts();
+  return kind === "checkpoint" ? loadFullAssessments() : undefined;
 }
 
-return { loadAdminTryOuts, saveAdminTryOut, deleteAdminTryOut, setAdminTryOutStatus, publishAdminTryOutQuestions, adminTryOutError };
+return { loadAdminTryOuts, loadAdminTryOutDetail, loadFullAssessments, saveAdminTryOut, deleteAdminTryOut, setAdminTryOutStatus, publishAdminTryOutQuestions, adminTryOutError };
 }
-export const { loadAdminTryOuts, saveAdminTryOut, deleteAdminTryOut, setAdminTryOutStatus, publishAdminTryOutQuestions, adminTryOutError } = adminAssessmentApi();
+export const { loadAdminTryOuts, loadFullAssessments, saveAdminTryOut, deleteAdminTryOut, setAdminTryOutStatus, publishAdminTryOutQuestions, adminTryOutError } = adminAssessmentApi();

@@ -48,19 +48,19 @@ test("Try Out requires four positive integer durations; sums work plus two break
 
 test("Try Out API roundtrips session timing; Checkpoint sends legacy duration only", async () => {
   const calls = [];
-  const assessment = { id: 1, program_id: 1, max_score: 180, sort_order: 1, questions: [], session_duration_minutes: { vocabulary_kanji: 11, grammar: 12, reading: 13, audio: 14 }, break_duration_minutes: 2 };
+  const assessment = { id: 1, level: "N5", program_id: 1, max_score: 180, sort_order: 1, questions: [], passages: [], studio_revision: "a".repeat(64), session_duration_minutes: { vocabulary_kanji: 11, grammar: 12, reading: 13, audio: 14 }, break_duration_minutes: 2 };
   const context = vm.createContext({ exports: {}, require: path => path.endsWith("admin-assessment-fixtures") ? fixtures.exports : {
-    ...runtime.exports, jlptTryoutSessions: [],
+    ...runtime.exports, jlptTryoutSessions: [], passageBlocksError: () => "",
     apiRequest: async (path, options) => {
       calls.push({ path, options });
       return { data: path === "/api/admin/programs" ? [{ id: 1, code: "n5" }] : /(?:try-outs|checkpoint-packages)$/.test(path) ? [assessment] : assessment };
     },
   } });
   vm.runInContext(compile(readFileSync(new URL("../src/lib/admin-tryout-api.ts", import.meta.url), "utf8")), context);
-  const item = { id: "1", context: "N5", duration: "99", status: "Draft", questions: [], ...timing };
+  const item = { id: "1", context: "N5", duration: "99", status: "Draft", questions: [], passages: [], studioRevision: "a".repeat(64), ...timing };
   for (const kind of ["tryout", "checkpoint"]) {
     const api = context.exports.adminAssessmentApi(kind);
-    const loaded = (await api.loadAdminTryOuts())[0];
+    const loaded = kind === "tryout" ? await api.loadAdminTryOutDetail("1") : (await api.loadFullAssessments())[0];
     assert.equal(loaded.breakDurationMinutes, kind === "tryout" ? "2" : undefined);
     await api.saveAdminTryOut(item);
     const payload = JSON.parse(calls.findLast(call => call.path.endsWith("/studio")).options.body).settings;

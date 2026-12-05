@@ -11,7 +11,8 @@ function load(path, dependencies = {}) {
 }
 const richText = load("../src/lib/placement-rich-text.ts");
 const blocks = load("../src/lib/assessment-passage-blocks.ts", { "@/lib/placement-rich-text": richText });
-const fixtures = load("../src/components/admin-assessment-fixtures.ts", { "@/lib/placement-rich-text": richText, "@/lib/assessment-passage-blocks": blocks });
+const timing = { normalizeTryOutDurations: () => ({}), tryOutTimingSessions: ["vocabulary_kanji", "grammar_reading", "audio"] };
+const fixtures = load("../src/components/admin-assessment-fixtures.ts", { "@/lib/placement-rich-text": richText, "@/lib/assessment-passage-blocks": blocks, "@/lib/assessment-attempt": timing });
 
 test("legacy conversion preserves order, furigana, and image metadata", () => {
   const passage = { body: "<ruby>猫<rt>ねこ</rt></ruby>", image: "media/cat.png", image_alt: "Cat", image_resolved_url: "https://example.test/cat.png" };
@@ -35,11 +36,12 @@ test("adapter persists ordered blocks only on Try Out passages, strips resolved 
     const calls = [];
     const api = load("../src/lib/admin-tryout-api.ts", {
       "@/lib/assessment-passage-blocks": blocks,
+      "@/lib/assessment-attempt": timing,
       "@/components/admin-assessment-fixtures": fixtures,
-      "@/lib/api": { apiRequest: async (path, options) => { calls.push({ path, options }); return { data: path === "/api/admin/programs" ? [{ id: 1, code: "n5" }] : [] }; } },
+      "@/lib/api": { apiRequest: async (path, options) => { calls.push({ path, options }); return { data: path === "/api/admin/programs" ? [{ id: 1, code: "n5" }] : path.endsWith("/studio") ? { id: 1, questions: [], passages: [], studio_revision: "b".repeat(64) } : [] }; } },
     }).adminAssessmentApi(kind);
     const passage = { id: "1", title: "Group", body: "Old", blocks: [{ type: "text", text: "First" }, { type: "image", image: "media/a.png", image_alt: " A ", image_resolved_url: "https://example.test/a.png" }, { type: "text", text: "Last" }] };
-    const item = { id: "1", context: "N5", duration: "", status: "Draft", questions: [], passages: [passage], builderCapabilities: { images: true } };
+    const item = { id: "1", context: "N5", duration: "", status: "Draft", studioRevision: "a".repeat(64), sessionDurationMinutes: { vocabulary_kanji: "5", grammar_reading: "5", audio: "5" }, breakDurationMinutes: "1", questions: [], passages: [passage], builderCapabilities: { images: true } };
     await api.saveAdminTryOut(item);
     const payload = JSON.parse(calls.find(call => call.path.endsWith("/studio")).options.body);
     const saved = payload.passages[0];

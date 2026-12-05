@@ -12,7 +12,8 @@ test("Try Out adapter persists editable score, order, instructions and Japanese"
 
 const compile = source => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
 const sessionCodes = ["vocabulary_kanji", "grammar", "reading", "audio"];
-const fixtures = vm.createContext({ exports: {}, require: () => ({ assessmentSessions: sessionCodes }) });
+const timing = { normalizeTryOutDurations: () => ({}), tryOutTimingSessions: ["vocabulary_kanji", "grammar_reading", "audio"] };
+const fixtures = vm.createContext({ exports: {}, require: () => ({ assessmentSessions: sessionCodes, ...timing }) });
 vm.runInContext(compile(readFileSync(new URL("../src/components/admin-assessment-fixtures.ts", import.meta.url), "utf8")), fixtures);
 const { assessmentPointValueError } = fixtures.exports;
 
@@ -25,25 +26,33 @@ test("Try Out weights accept only integers, .25, .50 and .75 within 1–180; Che
 
 function adapterHarness(decimalPoints) {
   const calls = [];
-  const assessment = { id: 1, program_id: 1, builder_capabilities: { images: false, decimal_points: decimalPoints }, max_score: 180, sort_order: 1, questions: [] };
-  const context = vm.createContext({ exports: {}, require: path => path.endsWith("admin-assessment-fixtures") ? fixtures.exports : {
+  const assessment = { id: 1, level: "N5", program_id: 1, studio_revision: "a".repeat(64), builder_capabilities: { images: false, decimal_points: decimalPoints }, max_score: 180, sort_order: 1, questions: [], passages: [] };
+  const context = vm.createContext({ exports: {}, URLSearchParams, require: path => path.endsWith("admin-assessment-fixtures") ? fixtures.exports : {
     apiRequest: async (path, options) => {
       calls.push({ path, options });
-      return { data: path === "/api/admin/programs" ? [{ id: 1, code: "n5" }] : path === "/api/admin/try-outs" ? [assessment] : assessment };
+      return { data: path === "/api/admin/programs" ? [{ id: 1, code: "n5" }] : (/^\/api\/admin\/try-outs(?:\?|$)/.test(path)) ? [assessment] : assessment };
     },
-    assessmentSessions: sessionCodes, jlptTryoutSessions: [],
+    assessmentSessions: sessionCodes, jlptTryoutSessions: [], passageBlocksError: () => "", ...timing,
   } });
   vm.runInContext(compile(source), context);
   return { ...context.exports, calls };
 }
 
+test("Try Out collection listing requests only metadata", async () => {
+  const api = adapterHarness(true);
+  const rows = await api.loadAdminTryOuts(undefined, 4, "駅");
+  assert.deepEqual(api.calls.map(call => call.path), ["/api/admin/try-outs?collection=4&search=%E9%A7%85"]);
+  assert.equal(rows.length, 1);
+  assert.ok(!Object.hasOwn(rows[0], "questions") && !Object.hasOwn(rows[0], "studioRevision"));
+});
+
 test("Try Out adapter preserves server decimal capability and enforces weight rules on save", async () => {
   for (const flag of [true, false, undefined]) {
     const api = adapterHarness(flag);
-    assert.equal((await api.loadAdminTryOuts())[0].builderCapabilities.decimal_points, flag === true);
+    assert.equal((await api.adminAssessmentApi().loadAdminTryOutDetail("1")).builderCapabilities.decimal_points, flag === true);
   }
   const api = adapterHarness(true);
-  const item = { id: "1", context: "N5", duration: "", sessionDurationMinutes: { vocabulary_kanji: "11", grammar: "12", reading: "13", audio: "14" }, breakDurationMinutes: "2", status: "Draft", questions: [{ answers: [], order: "1", status: "Draft", pointValue: 1.75 }] };
+  const item = { id: "1", context: "N5", studioRevision: "a".repeat(64), passages: [], duration: "", sessionDurationMinutes: { vocabulary_kanji: "11", grammar: "12", reading: "13", audio: "14" }, breakDurationMinutes: "2", status: "Draft", questions: [{ answers: [], order: "1", status: "Draft", pointValue: 1.75 }] };
   for (const value of [1, 1.25, 1.5, 1.75, 179.25, 179.5, 179.75, 180]) {
     await api.saveAdminTryOut({ ...item, questions: [{ ...item.questions[0], pointValue: value }] });
     const payload = JSON.parse(api.calls.findLast(call => call.path.endsWith("/studio")).options.body);

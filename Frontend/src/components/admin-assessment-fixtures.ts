@@ -56,6 +56,12 @@ export type AdminAssessment = {
   questions: AdminAssessmentQuestion[];
 };
 
+export type AdminAssessmentSummary = Omit<AdminAssessment, "questions" | "passages" | "studioRevision" | "builderCapabilities"> & {
+  programName?: string;
+  questionCount: number;
+  publishedQuestionCount: number;
+};
+
 export function assessmentSections(item: Pick<AdminAssessment, "kind" | "context">): readonly string[] {
   return item.kind !== "mini" || !["DASAR", "SSW"].includes(item.context) ? jlptTryoutSessions : ["Chapter"];
 }

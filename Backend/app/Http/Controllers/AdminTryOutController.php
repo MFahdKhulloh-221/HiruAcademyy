@@ -6,7 +6,9 @@ use App\Models\TryOut;
 use App\Models\TryOutCollection;
 use App\Models\TryOutQuestion;
 use App\Services\TryOutService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class AdminTryOutController extends Controller
 {
@@ -24,7 +26,26 @@ class AdminTryOutController extends Controller
 
     private function collectionsResponse(int $status = 200)
     {
-        return response()->json(['data' => TryOutCollection::orderBy('sort_order')->orderBy('id')->get(['id', 'year', 'sort_order'])], $status);
+        $groups = DB::table('try_outs')->join('programs', 'programs.id', '=', 'try_outs.program_id')
+            ->select('collection_id', 'programs.code', 'try_outs.status')->selectRaw('count(*) AS package_count')
+            ->groupBy('collection_id', 'programs.code', 'try_outs.status')->get()
+            ->groupBy(fn ($row) => $row->collection_id ?? 'other');
+        $summary = function (?int $id) use ($groups) {
+            $rows = $groups->get($id ?? 'other', collect());
+
+            return [
+                'package_count' => (int) $rows->sum('package_count'),
+                'published_count' => (int) $rows->where('status', 'published')->sum('package_count'),
+                'draft_count' => (int) $rows->where('status', 'draft')->sum('package_count'),
+                'levels' => $rows->pluck('code')->map(fn ($code) => strtoupper($code))->unique()->sortDesc()->values(),
+            ];
+        };
+
+        return response()->json([
+            'data' => TryOutCollection::orderBy('sort_order')->orderBy('id')->get(['id', 'year', 'sort_order'])
+                ->map(fn (TryOutCollection $collection) => $collection->toArray() + $summary($collection->id)),
+            'other' => $summary(null),
+        ], $status);
     }
 
     public function storeCollection(Request $request, TryOutService $content)
@@ -49,7 +70,25 @@ class AdminTryOutController extends Controller
     {
         $this->authorizeAdmin($request);
 
-        return response()->json(['data' => TryOut::with(['program', 'collection'])->orderBy('sort_order')->orderBy('id')->get()->map(fn ($tryOut) => $content->payload($tryOut))]);
+        $filters = $request->validate([
+            'collection' => ['sometimes', 'required', 'regex:/^(other|[1-9][0-9]{0,17})$/D'],
+            'search' => ['nullable', 'string', 'max:255'],
+        ]);
+        $query = TryOut::with(['program:id,code,name', 'collection:id,year,sort_order'])->withCount([
+            'questions',
+            'questions as published_questions_count' => fn (Builder $query) => $query->where('status', 'published'),
+        ]);
+        if (isset($filters['collection'])) {
+            $query->where('collection_id', $filters['collection'] === 'other' ? null : (int) $filters['collection']);
+        }
+        if (($search = trim($filters['search'] ?? '')) !== '') {
+            $pattern = '%'.addcslashes($search, '%_\\').'%';
+            $query->where(fn (Builder $matches) => $matches->where('title', 'ilike', $pattern)
+                ->orWhereHas('program', fn (Builder $program) => $program->where('code', 'ilike', $pattern))
+                ->orWhereHas('questions', fn (Builder $question) => $question->where('question', 'ilike', $pattern)));
+        }
+
+        return response()->json(['data' => $query->orderBy('sort_order')->orderBy('id')->get()->map(fn ($tryOut) => $content->payload($tryOut) + ['program_name' => $tryOut->program->name])]);
     }
 
     public function store(Request $request, TryOutService $content)
