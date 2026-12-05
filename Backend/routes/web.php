@@ -148,6 +148,8 @@ Route::prefix('api')->middleware(['throttle:api', AuthenticateSession::class])->
         Route::get('try-out-collections', [AdminTryOutController::class, 'collections']);
         Route::post('try-out-collections', [AdminTryOutController::class, 'storeCollection']);
         Route::patch('try-out-collections/{collection}', [AdminTryOutController::class, 'updateCollection']);
+        Route::get('try-out-collections/{collection}/deletion-summary', [AdminTryOutController::class, 'collectionDeletionSummary'])->whereNumber('collection');
+        Route::delete('try-out-collections/{collection}', [AdminTryOutController::class, 'destroyCollection'])->whereNumber('collection');
         Route::prefix('try-outs')->group(function () {
             Route::get('/', [AdminTryOutController::class, 'index']);
             Route::post('/', [AdminTryOutController::class, 'store']);

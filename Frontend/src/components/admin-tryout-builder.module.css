@@ -22,6 +22,51 @@
 .collectionStats dd, .publication dd { margin: 0; color: var(--navy); font-weight: 800; font-variant-numeric: tabular-nums; }
 .collectionStats dd { font-size: 26px; }
 .collectionCard { display: grid; gap: 12px; min-width: 0; }
+:global(.admin-shell) .collectionDialog:global(.admin-dialog) > footer .collectionDelete:global(.button) { color: #b42318; border-color: #b42318; }
+:global(.admin-shell) .collectionDialog:global(.admin-dialog) > footer .collectionDelete:global(.button):hover:not(:disabled) { background: #fef3f2; }
+.yearDialog:global(.admin-dialog) { width: min(440px, 100%); }
+.yearDialog:global(.admin-dialog) > header h2 { font-size: 20px; font-weight: 600; }
+.yearDialog:global(.admin-dialog) > header button { background: transparent; }
+.yearDialog:global(.admin-dialog) > :global(.admin-dialog-content) { padding-block: 16px; }
+.yearForm { display: grid; gap: 16px; }
+.yearField { display: grid; gap: 8px; }
+.yearField label { color: var(--navy); font-weight: 600; }
+.yearField input { width: 100%; padding-inline: 12px; color: var(--navy); font: inherit; font-size: 16px; font-variant-numeric: tabular-nums; }
+.yearNote { margin: 0; color: #526078; font-size: 13px; line-height: 1.5; }
+.yearStats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0; border-radius: 12px; background: #f5f6fa; }
+.yearStats > div { padding: 12px 8px; text-align: center; }
+.yearStats > div + div { border-inline-start: 1px solid var(--line, #dfe2e8); }
+.yearStats dt { color: #526078; font-size: 12px; }
+.yearStats dd { margin: 0; color: var(--navy); font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.yearActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.yearDanger { display: grid; justify-items: start; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line, #dfe2e8); }
+:global(.admin-shell) .yearDialog:global(.admin-dialog) :global(.button) { display: inline-flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; box-shadow: none; }
+:global(.admin-shell) .yearDialog .yearDanger .collectionDelete:global(.button) { color: #b42318; border-color: #b42318; }
+:global(.admin-shell) .yearDialog .yearDanger .collectionDelete:global(.button):hover:not(:disabled) { background: #fef3f2; }
+.yearDanger .collectionDelete svg { flex: none; width: 16px; height: 16px; }
+.deleteConfirm:global(.admin-dialog) { width: min(720px, 100%); }
+.deleteConfirm:global(.admin-dialog) > header, .deleteConfirm:global(.admin-dialog) > footer { flex: none; padding: 24px; }
+.deleteConfirm:global(.admin-dialog) > header { align-items: flex-start; border: 0; padding-bottom: 0; }
+.deleteConfirm:global(.admin-dialog) > header h2 { font-size: 22px; line-height: 1.3; }
+.deleteConfirm:global(.admin-dialog) > header button { flex: none; background: transparent; color: #526078; }
+.deleteIcon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 20px; border-radius: 14px; background: #fde9e8; color: #b42318; font-size: 24px; }
+.deleteConfirm > :global(.admin-dialog-content) { display: grid; gap: 16px; padding: 16px 24px 0; font-size: 16px; line-height: 1.65; }
+.deleteConfirm > :global(.admin-dialog-content) > p { margin: 0; }
+.deleteSummary { margin: 0; padding: 0 16px; border-radius: 14px; background: #f5f6fa; }
+.deleteSummary > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 18px 0; }
+.deleteSummary > div + div { border-top: 1px solid #dfe2e8; }
+.deleteSummary dt { color: #42516a; }
+.deleteSummary dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; }
+.deleteWarning { display: flex; align-items: baseline; gap: 8px; color: #b42318; font-size: 14px; }
+.deleteWarning svg { flex: none; align-self: flex-start; margin-top: 3px; width: 18px; height: 18px; }
+.deleteConfirm:global(.admin-dialog) > footer { justify-content: flex-end; gap: 8px; padding-top: 16px; }
+:global(.admin-shell) .deleteConfirm:global(.admin-dialog) > footer :global(.button) { min-height: 52px; font-size: 15px; }
+:global(.admin-shell) .deleteConfirm:global(.admin-dialog) > footer .deleteAll:global(.button) { background: #c92121; border-color: #c92121; color: #fff; }
+:global(.admin-shell) .deleteConfirm:global(.admin-dialog) > footer .deleteAll:global(.button):hover:not(:disabled) { background: #a51919; border-color: #a51919; }
+@media (max-width: 639px) {
+  .deleteConfirm:global(.admin-dialog) > header, .deleteConfirm:global(.admin-dialog) > footer, .deleteConfirm > :global(.admin-dialog-content) { padding-inline: 16px; }
+  .deleteSummary > div { padding-block: 12px; }
+}
 .collectionCard > :global(.button) { justify-self: start; }
 .collectionCardTop { display: flex; align-items: center; gap: 8px; }
 .folder { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; border-radius: 10px; background: #edf0fa; color: var(--navy, #172033); font-size: 24px; }

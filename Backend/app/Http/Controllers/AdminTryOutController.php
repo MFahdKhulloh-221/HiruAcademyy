@@ -66,6 +66,36 @@ class AdminTryOutController extends Controller
         return $this->collectionsResponse();
     }
 
+    public function collectionDeletionSummary(Request $request, TryOutCollection $collection)
+    {
+        $this->authorizeAdmin($request);
+
+        $counts = TryOutCollection::query()->addSelect('year')->addSelect([
+            'question_count' => TryOutQuestion::query()->join('try_outs', 'try_outs.id', '=', 'try_out_questions.try_out_id')
+                ->whereColumn('try_outs.collection_id', 'try_out_collections.id')->selectRaw('count(*)'),
+        ])->withCount('tryOuts as package_count')->findOrFail($collection->id);
+
+        return response()->json(['data' => [
+            'year' => $counts->year,
+            'package_count' => (int) $counts->package_count,
+            'question_count' => (int) $counts->question_count,
+        ]]);
+    }
+
+    public function destroyCollection(Request $request, TryOutCollection $collection, TryOutService $content)
+    {
+        $this->authorizeAdmin($request);
+
+        $confirmation = $request->validate([
+            'year' => ['required', 'integer', 'between:1000,9999'],
+            'package_count' => ['required', 'integer', 'min:0'],
+            'question_count' => ['required', 'integer', 'min:0'],
+        ]);
+        $content->deleteCollection($collection, $confirmation);
+
+        return $this->collectionsResponse();
+    }
+
     public function index(Request $request, TryOutService $content)
     {
         $this->authorizeAdmin($request);

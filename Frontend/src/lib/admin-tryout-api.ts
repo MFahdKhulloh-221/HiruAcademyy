@@ -26,6 +26,24 @@ export async function saveTryOutCollection(id: number | undefined, settings: Par
   return apiRequest<TryOutCollections>(id === undefined ? collectionsPath : `${collectionsPath}/${id}`, { method: id === undefined ? "POST" : "PATCH", body: JSON.stringify(settings) });
 }
 
+export type TryOutCollectionDeletion = Pick<TryOutCollection, "year" | "package_count"> & { question_count: number };
+
+export async function loadTryOutCollectionDeletion(id: number, signal: AbortSignal) {
+  return (await apiRequest<{ data: TryOutCollectionDeletion }>(`${collectionsPath}/${id}/deletion-summary`, { signal })).data;
+}
+
+export async function deleteTryOutCollection(id: number, confirmation: TryOutCollectionDeletion) {
+  try {
+    return await apiRequest<TryOutCollections>(`${collectionsPath}/${id}`, { method: "DELETE", body: JSON.stringify(confirmation) });
+  } catch (cause) {
+    if (cause instanceof ApiError) {
+      if (cause.status === 422 && cause.errors.collection?.[0]) throw new Error(cause.errors.collection[0]);
+      if (cause.status === 404) throw new Error("Koleksi tidak ditemukan. Muat ulang halaman untuk memperbarui daftar.");
+    }
+    throw cause;
+  }
+}
+
 type Assessment = { level?: string; program_name?: string; question_count?: number; published_question_count?: number; collection_id?: number | null; builder_capabilities?: { images: boolean; decimal_points: boolean }; studio_revision?: string; passages?: ({ id: number; title: string; body: string; blocks?: AssessmentPassageBlock[] | null } & AssessmentImage)[]; access_type?: "free" | "membership"; max_score: number; sort_order: number; session_passing_scores: Record<string, number> | null; id: number; program_id: number; title: string; status: string; total_passing_score: number | null; duration_minutes?: number | null; session_duration_minutes?: Partial<TryOutSessionDurations & Record<"grammar" | "reading", number>> | null; break_duration_minutes?: number | null; questions?: Question[] };
 export function adminAssessmentApi(kind: "tryout" | "checkpoint" = "tryout") {
 const endpoint = kind === "checkpoint" ? "/api/admin/checkpoint-packages" : "/api/admin/try-outs";

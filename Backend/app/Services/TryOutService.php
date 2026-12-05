@@ -493,6 +493,37 @@ class TryOutService
         }, 3);
     }
 
+    public function deleteCollection(TryOutCollection $collection, array $confirmation): void
+    {
+        DB::transaction(function () use ($collection, $confirmation) {
+            $this->lockCatalogOrder();
+            $model = TryOutCollection::whereKey($collection->id)->lockForUpdate()->firstOrFail();
+            $packages = $model->tryOuts()->orderBy('id')->lockForUpdate()->get(['id', 'title']);
+            $ids = $packages->modelKeys();
+            $blocked = DB::table($this->attemptTable)->whereIn($this->parentKey, $ids)->distinct()->pluck($this->parentKey)->flip();
+            if ($blocked->isNotEmpty()) {
+                $names = $packages->filter(fn (TryOut $package) => $blocked->has($package->id))
+                    ->map(fn (TryOut $package) => "{$package->title} (ID {$package->id})")->implode(', ');
+                throw ValidationException::withMessages([
+                    'collection' => "Penghapusan dibatalkan. Paket berikut memiliki riwayat pengerjaan siswa: {$names}.",
+                ]);
+            }
+
+            $questions = TryOutQuestion::whereIn('try_out_id', $ids);
+            if ($model->year !== (int) $confirmation['year'] || count($ids) !== (int) $confirmation['package_count']
+                || $questions->count() !== (int) $confirmation['question_count']) {
+                throw ValidationException::withMessages([
+                    'collection' => 'Isi atau nama koleksi berubah. Buka kembali konfirmasi untuk melihat data terbaru.',
+                ]);
+            }
+
+            $questions->delete(); // Remove references before the package deletion cascades to shared passages.
+            $model->tryOuts()->delete();
+            $model->delete();
+            $this->orderCatalog(TryOutCollection::query());
+        }, 3);
+    }
+
     public function resequenceOrders(Model $model, int $targetOrder): void
     {
         $targetOrder = max(1, $targetOrder);

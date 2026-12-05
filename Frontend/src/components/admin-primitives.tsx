@@ -44,7 +44,7 @@ export function AdminDataTable<Row>({ caption, columns, rows, rowKey, empty, act
   return <div className="admin-data-table-wrap" tabIndex={0} role="region" aria-label={caption}><table className="admin-data-table">{caption && <caption>{caption}</caption>}<thead><tr>{columns.map((column) => <th key={column.key} scope="col">{column.header}</th>)}{actions && <th scope="col">{actions.header ?? "Tindakan"}</th>}</tr></thead><tbody>{rows.map((row) => <tr key={rowKey(row)}>{columns.map((column) => <td key={column.key}>{column.cell(row)}</td>)}{actions && <td>{actions.cell(row)}</td>}</tr>)}</tbody></table></div>;
 }
 
-export function AdminConfirmDialog({ open, title, children, close, initialFocusRef, closeOnBackdrop = true, actions, className = "" }: { open: boolean; title: string; children: ReactNode; close: () => void; initialFocusRef?: RefObject<HTMLElement | null>; closeOnBackdrop?: boolean; actions?: ReactNode; className?: string }) {
+export function AdminConfirmDialog({ open, title, children, close, initialFocusRef, closeOnBackdrop = true, actions, className = "" }: { open: boolean; title: ReactNode; children: ReactNode; close: () => void; initialFocusRef?: RefObject<HTMLElement | null>; closeOnBackdrop?: boolean; actions?: ReactNode; className?: string }) {
   const titleId = useId();
   const panel = useRef<HTMLElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
