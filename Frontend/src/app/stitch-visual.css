@@ -525,11 +525,9 @@ rt { color: var(--secondary); }
 .landing-sensei-heading h2 {
   margin: 0;
   color: var(--navy);
-  display: grid;
   font-size: clamp(30px, 4vw, 44px);
   line-height: 1.15;
   letter-spacing: -.035em;
-  padding-top: 16px;
 }
 .landing-sensei-heading p {
   margin: 10px 0 0;
@@ -548,9 +546,11 @@ rt { color: var(--secondary); }
 }
 .sensei-carousel-viewport {
   position: relative;
+  display: grid;
   width: min(850px, calc(100% - 112px));
   min-height: 520px;
   margin: auto;
+  padding-top: 16px;
 }
 .sensei-carousel-card {
   position: relative;
@@ -567,10 +567,6 @@ rt { color: var(--secondary); }
   z-index: 2;
   transform: translateX(-50%) translateY(-8px) scale(1);
   opacity: 1;
-.landing-sensei .sensei-carousel-card .sensei-card-body > ul + p {
-  margin-block-start: 16px;
-  -webkit-line-clamp: unset;
-}
   filter: none;
   box-shadow: 0 24px 52px rgba(42, 49, 61, .16);
 }
@@ -591,6 +587,10 @@ rt { color: var(--secondary); }
   color: var(--muted);
   font-size: 11px;
   font-weight: 700;
+}
+.landing-sensei .sensei-carousel-card .sensei-card-body > ul + p {
+  margin-block-start: 16px;
+  -webkit-line-clamp: unset;
 }
 .sensei-carousel-card .sensei-profile-link {
   display: flex;
@@ -5938,7 +5938,6 @@ video { height: auto; }
 .admin-flashcard-preview .flashcard-surface { height: 340px; padding: 0; border: 0; background: transparent; font: inherit; text-align: center; }
 .admin-flashcard-preview .flashcard-inner { transition: transform 600ms ease-in-out; }
 .admin-flashcard-preview .flash-front > ruby { font-size: clamp(36px, 6vw, 72px); overflow-wrap: anywhere; }
-  grid-auto-rows: 1fr;
 .admin-flashcard-preview .flash-back strong { overflow-wrap: anywhere; }
 .admin-flashcard-dialog .admin-flashcard-actions { display: flex; justify-content: space-between; gap: 16px; padding-top: 16px; }
 .admin-flashcard-dialog .admin-flashcard-actions .button-secondary { background: #fff; color: var(--navy); border: 1px solid var(--line); }
@@ -5975,6 +5974,7 @@ video { height: auto; }
 .fc-summary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 16px;
   margin-bottom: 24px;
 }
