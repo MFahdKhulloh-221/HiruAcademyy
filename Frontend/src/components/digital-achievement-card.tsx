@@ -12,7 +12,7 @@ export function DigitalAchievementCard({ achievement }: { achievement: Achieveme
     <h2>{presentation.title}</h2>
     {presentation.description && <p>{presentation.description}</p>}
     <dl>
-      <div><dt>Nama siswa</dt><dd>{achievement.student_name_snapshot}</dd></div>
+      <div><dt>Nama siswa</dt><dd>{achievement.certificate_name ?? achievement.student_name_snapshot}</dd></div>
       <div><dt>Program</dt><dd>{achievement.program_name_snapshot}</dd></div>
       <div><dt>Kode program</dt><dd>{achievement.program_code_snapshot}</dd></div>
       <div><dt>Jenis pembelajaran</dt><dd>{learningTypes[achievement.learning_type_snapshot] ?? "Tidak tersedia"}</dd></div>

@@ -12,7 +12,7 @@ import { ApiError } from "@/lib/api";
 import { learningMembership, programSlug } from "@/lib/learning-api";
 import { LuAward, LuArrowRight, LuBookOpen, LuCircleCheck, LuClipboardCheck, LuLockKeyhole } from "react-icons/lu";
 import centerStyles from "./student-certificate-center.module.css";
-import { reconcileAchievement, studentAchievement, studentAchievements, type Achievement } from "@/lib/program-achievement-api";
+import { reconcileAchievement, studentAchievement, studentAchievements, updateCertificateName, type Achievement } from "@/lib/program-achievement-api";
 import styles from "@/components/digital-achievement-card.module.css";
 
 const reasonMessages: Record<string, string> = {
@@ -113,7 +113,7 @@ function AchievementDetail({ achievementId, membership }: { achievementId: numbe
   }, [achievementId]);
   const request = useLearningRequest(load, `achievement:${achievementId}`);
   const achievement = request.data;
-  return <CertificateFrame membership={membership} label={achievement?.program_name_snapshot || "Detail Sertifikat"}><section className={styles.page}><h1>Detail Sertifikat</h1>{request.loading ? <p role="status">Memuat sertifikat…</p> : request.error ? <><p role="alert">{request.error}</p><button type="button" className={`button ${styles.link}`} onClick={request.retry}>Coba Lagi</button></> : achievement && <CertificatePreview achievement={achievement} />}</section></CertificateFrame>;
+  return <CertificateFrame membership={membership} label={achievement?.program_name_snapshot || "Detail Sertifikat"}><section className={styles.page}><h1>Detail Sertifikat</h1>{request.loading ? <p role="status">Memuat sertifikat…</p> : request.error ? <><p role="alert">{request.error}</p><button type="button" className={`button ${styles.link}`} onClick={request.retry}>Coba Lagi</button></> : achievement && <CertificatePreview key={achievement.id} achievement={achievement} />}</section></CertificateFrame>;
 }
 
 function CertificatePreview({ achievement, showDetail = false }: { achievement: Achievement; showDetail?: boolean }) {
@@ -121,6 +121,37 @@ function CertificatePreview({ achievement, showDetail = false }: { achievement: 
   const downloadLock = useRef(false);
   const [downloading, setDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState("");
+  const nameDialog = useRef<HTMLDialogElement>(null);
+  const nameTrigger = useRef<HTMLButtonElement>(null);
+  const nameLock = useRef(false);
+  const [savedName, setSavedName] = useState<string>();
+  const [savedFeedback, setSavedFeedback] = useState(false);
+  const [draftName, setDraftName] = useState("");
+  const [savingName, setSavingName] = useState(false);
+  const [nameError, setNameError] = useState("");
+  const studentName = savedName ?? achievement.certificate_name ?? achievement.student_name_snapshot ?? "";
+  const previewName = draftName.trim();
+  const nameTooLong = Array.from(previewName).length > 255;
+  const validName = /[^\p{Z}\p{C}]/u.test(previewName) && !/[<>\p{Cc}\uFFFE\uFFFF]/u.test(previewName) && !nameTooLong;
+
+  async function saveName() {
+    if (!validName || nameLock.current) return;
+    nameLock.current = true;
+    setSavingName(true); setNameError("");
+    try {
+      const result = await updateCertificateName(achievement.id, previewName);
+      setSavedName(result.certificate_name ?? previewName);
+      setSavedFeedback(true);
+      nameDialog.current?.close();
+    } catch (cause) {
+      setNameError(cause instanceof ApiError && cause.status === 422
+        ? "Nama sertifikat harus berupa teks biasa, tidak kosong, dan maksimal 255 karakter."
+        : cause instanceof ApiError && cause.status === 404
+          ? "Sertifikat tidak ditemukan atau tidak dapat diakses."
+          : "Nama sertifikat belum berhasil disimpan. Silakan coba lagi.");
+    } finally { nameLock.current = false; setSavingName(false); }
+  }
+
   async function download() {
     const svg = documentRef.current?.querySelector("svg");
     if (!svg || downloadLock.current) return;
@@ -131,12 +162,35 @@ function CertificatePreview({ achievement, showDetail = false }: { achievement: 
     finally { downloadLock.current = false; setDownloading(false); }
   }
   return <article className={centerStyles.certificateCard} aria-label={`Sertifikat ${achievement.program_name_snapshot ?? "program"}`}>
-    <div ref={documentRef}><CertificateDocument studentName={achievement.student_name_snapshot ?? ""} programName={achievement.program_name_snapshot ?? ""} title={achievement.presentation_snapshot.title ?? ""} description={achievement.presentation_snapshot.description ?? ""} issuedAt={achievement.issued_at ?? ""} signatureDataUrl={achievement.presentation_snapshot.signature_data_url} signaturePosition={achievement.presentation_snapshot.signature_position} /></div>
+    <div ref={documentRef}><CertificateDocument studentName={studentName} programName={achievement.program_name_snapshot ?? ""} title={achievement.presentation_snapshot.title ?? ""} description={achievement.presentation_snapshot.description ?? ""} issuedAt={achievement.issued_at ?? ""} signatureDataUrl={achievement.presentation_snapshot.signature_data_url} signaturePosition={achievement.presentation_snapshot.signature_position} /></div>
     <div className={centerStyles.certificateActions}>
       <button type="button" className={centerStyles.primary} disabled={downloading} onClick={() => void download()}>{downloading ? "Menyiapkan PDF…" : "Unduh PDF"}</button>
-      {showDetail && <Link className={centerStyles.secondary} href={`/certificate/${achievement.id}`}>Lihat Sertifikat <LuArrowRight aria-hidden="true" /></Link>}
+      {showDetail ? <Link className={centerStyles.secondary} href={`/certificate/${achievement.id}`}>Lihat Sertifikat <LuArrowRight aria-hidden="true" /></Link>
+        : <button ref={nameTrigger} type="button" className={centerStyles.secondary} aria-haspopup="dialog" disabled={downloading} onClick={() => { setDraftName(studentName); setSavedFeedback(false); setNameError(""); nameDialog.current?.showModal(); }}>Ubah Nama</button>}
     </div>
     {downloadError && <p role="alert">{downloadError}</p>}
+    {!showDetail && <>
+      <div role="status">{savedFeedback && <p className={`${centerStyles.notice} ${centerStyles.success}`}>Nama sertifikat berhasil disimpan.</p>}</div>
+      <dialog ref={nameDialog} className={`${centerStyles.purchaseDialog} ${centerStyles.nameDialog}`} aria-labelledby="certificate-name-title" onCancel={event => { if (nameLock.current) event.preventDefault(); }} onClose={() => nameTrigger.current?.focus()}>
+        <h2 id="certificate-name-title">Ubah Nama Sertifikat</h2>
+        <form className={centerStyles.form} onSubmit={event => { event.preventDefault(); void saveName(); }}>
+          <label>Nama pada sertifikat<input autoFocus required value={draftName} disabled={savingName} aria-describedby="certificate-name-help" onChange={event => setDraftName(event.target.value)} /></label>
+          <p id="certificate-name-help">Maksimal 255 karakter. Nama akun tidak ikut berubah.</p>
+          <div className={centerStyles.nameFormats} role="group" aria-label="Format nama">
+            <button className={centerStyles.secondary} type="button" disabled={savingName} onClick={() => setDraftName(draftName.toLocaleUpperCase("id-ID"))}>HURUF BESAR</button>
+            <button className={centerStyles.secondary} type="button" disabled={savingName} onClick={() => setDraftName(draftName.toLocaleLowerCase("id-ID"))}>huruf kecil</button>
+            <button className={centerStyles.secondary} type="button" disabled={savingName} onClick={() => setDraftName(draftName.toLocaleLowerCase("id-ID").replace(/(^|[^\p{L}\p{M}])(\p{L})/gu, (_, prefix: string, letter: string) => prefix + letter.toLocaleUpperCase("id-ID")))}>Huruf Kapital</button>
+          </div>
+          <div className={centerStyles.namePreview}><span>Pratinjau nama</span><strong>{previewName || "Belum ada nama"}</strong></div>
+          {previewName && !validName && <p role="alert">{nameTooLong ? "Nama melebihi 255 karakter." : "Masukkan nama sebagai teks biasa tanpa tanda < atau >."}</p>}
+          {nameError && <p role="alert">{nameError}</p>}
+          <div className={centerStyles.dialogActions}>
+            <button className={centerStyles.secondary} type="button" disabled={savingName} onClick={() => nameDialog.current?.close()}>Batal</button>
+            <button className={centerStyles.primary} type="submit" disabled={!validName || savingName}>{savingName ? "Menyimpan…" : "Simpan Nama"}</button>
+          </div>
+        </form>
+      </dialog>
+    </>}
   </article>;
 }
 

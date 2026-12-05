@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use LogicException;
 
 class ProgramAchievement extends Model
@@ -60,6 +61,11 @@ class ProgramAchievement extends Model
         static::deleting(function () {
             throw new LogicException('Program achievements are immutable.');
         });
+    }
+
+    public function certificateName(): HasOne
+    {
+        return $this->hasOne(ProgramAchievementName::class);
     }
 
     public function user(): BelongsTo

@@ -13,6 +13,7 @@ export type Achievement = {
   id: number;
   program_id: number;
   student_name_snapshot: string | null;
+  certificate_name: string | null;
   program_name_snapshot: string | null;
   program_code_snapshot: string | null;
   learning_type_snapshot: "free" | "lms" | "sensei";
@@ -65,6 +66,9 @@ export async function studentAchievement(id: number, signal?: AbortSignal): Prom
   const row = (await apiRequest<{ data: Achievement }>(`${studentPath}/${positiveId(id)}`, { signal })).data;
   if (!(await achievementStatus(row.program_id, signal)).eligible) throw new ApiError(404);
   return row;
+}
+export async function updateCertificateName(id: number, name: string): Promise<Achievement> {
+  return (await apiRequest<{ data: Achievement }>(`${studentPath}/${positiveId(id)}/name`, { method: "PATCH", body: JSON.stringify({ name }) })).data;
 }
 export async function reconcileAchievement(programId: number): Promise<{ data: Achievement | null; reason: string }> {
   const result = await apiRequest<{ data: Achievement | null; reason: string }>(`${studentPath}/programs/${positiveId(programId)}/reconcile`, { method: "POST" });

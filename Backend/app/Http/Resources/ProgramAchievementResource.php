@@ -16,6 +16,7 @@ class ProgramAchievementResource extends JsonResource
             'id' => $this->id,
             'program_id' => $this->program_id,
             'student_name_snapshot' => $text($this->student_name_snapshot),
+            'certificate_name' => $this->relationLoaded('certificateName') ? $this->certificateName?->name : null,
             'program_name_snapshot' => $text($this->program_name_snapshot),
             'program_code_snapshot' => $text($this->program_code_snapshot),
             'learning_type_snapshot' => $this->learning_type_snapshot,

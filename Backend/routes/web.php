@@ -211,6 +211,7 @@ Route::prefix('api')->middleware(['throttle:api', AuthenticateSession::class])->
         Route::get('program-achievements/programs/{program}/status', [StudentProgramAchievementController::class, 'status'])->whereNumber('program');
         Route::post('program-achievements/{achievement}/dismiss-notice', [StudentProgramAchievementController::class, 'dismissNotice'])->whereNumber('achievement');
         Route::get('program-achievements/{achievement}', [StudentProgramAchievementController::class, 'show'])->whereNumber('achievement');
+        Route::patch('program-achievements/{achievement}/name', [StudentProgramAchievementController::class, 'updateName'])->whereNumber('achievement');
         Route::post('program-achievements/programs/{program}/reconcile', [StudentProgramAchievementController::class, 'reconcile'])->whereNumber('program')->middleware('throttle:20,1');
         Route::get('checkpoint-packages', [StudentCheckpointController::class, 'index']);
         Route::get('checkpoint-packages/{package}', [StudentCheckpointController::class, 'show']);
