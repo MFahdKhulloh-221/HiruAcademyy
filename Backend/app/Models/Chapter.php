@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,7 +13,24 @@ class Chapter extends Model
 
     protected function casts(): array
     {
-        return ['program_id' => 'integer', 'chapter_number' => 'integer', 'sort_order' => 'integer', 'mini_checkpoint_duration_minutes' => 'integer', 'mini_checkpoint_passing_score' => 'integer'];
+        return ['program_id' => 'integer', 'chapter_number' => 'integer', 'sort_order' => 'integer', 'display_number' => 'integer', 'mini_checkpoint_duration_minutes' => 'integer', 'mini_checkpoint_passing_score' => 'integer'];
+    }
+
+    public function scopeInCurriculumOrder(Builder $query): Builder
+    {
+        return $query->orderBy('sort_order')->orderBy('chapter_number')->orderBy('id');
+    }
+
+    public function scopeWithDisplayNumber(Builder $query): Builder
+    {
+        return $query->addSelect('chapters.*')->selectRaw(<<<'SQL'
+            CASE WHEN chapters.status = 'published' THEN 1 + (
+                SELECT COUNT(*) FROM chapters AS earlier
+                WHERE earlier.program_id = chapters.program_id AND earlier.status = 'published'
+                  AND (earlier.sort_order, earlier.chapter_number, earlier.id)
+                      < (chapters.sort_order, chapters.chapter_number, chapters.id)
+            ) END AS display_number
+            SQL);
     }
 
     public function program(): BelongsTo

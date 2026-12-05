@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Chapter;
 use App\Services\LearningContentService;
 use App\Services\MediaService;
 use Illuminate\Http\JsonResponse;
@@ -15,7 +16,11 @@ class AdminLearningController extends Controller
     {
         $class = $this->content->model($this->resource($request));
 
-        return response()->json(['data' => app(MediaService::class)->payload($class::query()->orderBy('sort_order')->orderBy('id')->get()->toArray())]);
+        $query = $class === Chapter::class
+            ? Chapter::withDisplayNumber()->orderBy('program_id')->inCurriculumOrder()
+            : $class::query()->orderBy('sort_order')->orderBy('id');
+
+        return response()->json(['data' => app(MediaService::class)->payload($query->get()->toArray())]);
     }
 
     public function store(Request $request): JsonResponse
@@ -32,9 +37,10 @@ class AdminLearningController extends Controller
     {
         $class = $this->content->model($this->resource($request));
 
-        $model = $class::query()->whereKey($this->id($request))->firstOrFail();
+        $query = $class === Chapter::class ? Chapter::withDisplayNumber() : $class::query();
+        $model = $query->findOrFail($this->id($request));
         $data = $model->toArray();
-        if ($this->resource($request) === 'chapters') {
+        if ($model instanceof Chapter) {
             $data['mini_checkpoint_readiness_errors'] = $this->content->miniReadiness($model);
         }
 

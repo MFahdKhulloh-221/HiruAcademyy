@@ -12,7 +12,7 @@ class StudentChapterResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $data = $this->resource->only(['id', 'chapter_number', 'title', 'description', 'sort_order']);
+        $data = $this->resource->only(['id', 'chapter_number', 'display_number', 'title', 'description', 'sort_order']);
         $data['access'] = $this->resource->getAttribute('access');
         $data['mini_checkpoint'] = ['exists' => (bool) $this->resource->mini_checkpoint_exists];
         if (! $this->resource->relationLoaded('videoLessons')) {

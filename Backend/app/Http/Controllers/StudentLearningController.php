@@ -23,9 +23,9 @@ class StudentLearningController extends Controller
     {
         $access = $entitlements->effectiveAccess($request->user());
         $programs = $policy->scopePrograms(Program::query(), $request->user(), $access['learning'])->orderBy('sort_order')->orderBy('id')->get();
-        $chapters = Chapter::whereIn('program_id', $programs->modelKeys())->where('status', 'published')
+        $chapters = Chapter::withDisplayNumber()->whereIn('program_id', $programs->modelKeys())->where('status', 'published')
             ->withExists(['miniCheckpointQuestions as mini_checkpoint_exists' => fn ($query) => $query->where('status', 'published')])
-            ->orderBy('sort_order')->orderBy('chapter_number')->orderBy('id')->get();
+            ->inCurriculumOrder()->get();
         $byId = $programs->keyBy('id');
         foreach ($chapters as $chapter) {
             $state = $access['learning'][$byId->get($chapter->program_id)->code] ?? 'none';
@@ -52,11 +52,11 @@ class StudentLearningController extends Controller
     public function flashcards(Request $request, ChapterAccessPolicy $policy)
     {
         $user = $request->user();
-        $chapters = Chapter::query()->where('status', 'published')
+        $chapters = Chapter::withDisplayNumber()->where('status', 'published')
             ->whereHas('program', fn ($q) => $policy->scopePrograms($q, $user))
             ->whereHas('flashcards', fn ($q) => $q->where('status', 'published'))
             ->with(['program', 'flashcards' => fn ($q) => $q->where('status', 'published')->orderBy('sort_order')->orderBy('id')])
-            ->orderBy('sort_order')->orderBy('chapter_number')->orderBy('id')->get();
+            ->inCurriculumOrder()->get();
 
         $completedChapterIds = ActivityCompletion::where('user_id', $user->id)
             ->where('type', 'flashcard')
@@ -93,7 +93,8 @@ class StudentLearningController extends Controller
                 'level' => $levelCode,
                 'chapter_number' => $chapter->chapter_number,
                 'chapter_title' => $chapter->title,
-                'title' => 'Kosakata Chapter '.$chapter->chapter_number,
+                'display_number' => $chapter->display_number,
+                'title' => 'Kosakata Chapter '.$chapter->display_number,
                 'category' => 'Bahasa Jepang',
                 'card_count' => $cardCount,
                 'progress' => $isCompleted ? 100 : 0,
@@ -137,8 +138,8 @@ class StudentLearningController extends Controller
             if ($progAccess === 'none') {
                 continue;
             }
-            $chapters = Chapter::where('program_id', $prog->id)->where('status', 'published')
-                ->orderBy('sort_order')->orderBy('chapter_number')->get();
+            $chapters = Chapter::withDisplayNumber()->where('program_id', $prog->id)->where('status', 'published')
+                ->inCurriculumOrder()->get();
 
             $progReq = 0;
             $progComp = 0;
@@ -171,6 +172,7 @@ class StudentLearningController extends Controller
                     'chapter_id' => $ch->id,
                     'program_code' => $prog->code,
                     'chapter_number' => $ch->chapter_number,
+                    'display_number' => $ch->display_number,
                     'title' => $ch->title,
                     'required' => $chReq,
                     'completed' => min($chReq, $compCount),
@@ -248,9 +250,9 @@ class StudentLearningController extends Controller
     {
         abort_unless($policy->canAccessProgram($request->user(), $program), 404);
         $access = $entitlements->effectiveAccess($request->user())['learning'][$program->code] ?? 'none';
-        $chapters = Chapter::where('program_id', $program->id)->where('status', 'published')
+        $chapters = Chapter::withDisplayNumber()->where('program_id', $program->id)->where('status', 'published')
             ->withExists(['miniCheckpointQuestions as mini_checkpoint_exists' => fn ($query) => $query->where('status', 'published')])
-            ->orderBy('sort_order')->orderBy('chapter_number')->orderBy('id')->get();
+            ->inCurriculumOrder()->get();
         foreach ($chapters as $chapter) {
             $chapter->setAttribute('access', $policy->canAccessChapter($request->user(), $program->code, $chapter->chapter_number) ? $access : 'locked');
         }
@@ -260,7 +262,8 @@ class StudentLearningController extends Controller
 
     public function show(Request $request, Program $program, Chapter $chapter, EntitlementService $entitlements, ChapterAccessPolicy $policy)
     {
-        abort_unless($policy->canAccessProgram($request->user(), $program) && $chapter->program_id === $program->id && $chapter->status === 'published', 404);
+        abort_unless($policy->canAccessProgram($request->user(), $program), 404);
+        $chapter = Chapter::withDisplayNumber()->where('program_id', $program->id)->where('status', 'published')->findOrFail($chapter->id);
         abort_unless($policy->canAccessChapter($request->user(), $program->code, $chapter->chapter_number), 403);
         $chapter->setAttribute('access', $entitlements->effectiveAccess($request->user())['learning'][$program->code]);
         $published = fn ($query) => $query->where('status', 'published');

@@ -8,6 +8,8 @@ use App\Models\ProgramOffer;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\TestCase;
 
 class ProgramOrderTest extends TestCase
@@ -90,7 +92,7 @@ class ProgramOrderTest extends TestCase
         $this->assertOrder($expected);
         $this->assertDatabaseHas('program_offers', ['program_id' => $new, 'plan_code' => 'lms', 'status' => 'inactive']);
 
-        $this->deleteJson('/api/admin/programs/'.$ids[1])->assertOk();
+        $this->deleteJson('/api/admin/programs/'.$ids[1], ['confirmation' => true])->assertOk();
         $this->assertOrder(array_values(array_diff($expected, [$ids[1]])));
     }
 
@@ -98,14 +100,13 @@ class ProgramOrderTest extends TestCase
     {
         $ids = $this->legacyPrograms();
         $expected = array_values(array_diff($this->orderedIds(), [$ids[2]]));
-        $this->deleteJson('/api/admin/programs/'.$ids[2])->assertOk();
+        $this->deleteJson('/api/admin/programs/'.$ids[2], ['confirmation' => true])->assertOk();
         $this->assertOrder($expected);
     }
 
-    public function test_bad_bounds_and_restricted_delete_leave_all_rows_unchanged(): void
+    public function test_bad_bounds_and_unconfirmed_delete_leave_all_rows_unchanged(): void
     {
         $ids = $this->legacyPrograms();
-        ProgramOffer::create(['program_id' => $ids[0], 'plan_code' => 'lms', 'duration_months' => 1, 'base_price' => 0, 'currency' => 'IDR', 'status' => 'inactive']);
         $before = Program::orderBy('id')->get()->toArray();
         $count = Program::count();
         foreach ([-1, $count, 32768] as $position) {
@@ -114,8 +115,61 @@ class ProgramOrderTest extends TestCase
         foreach ([-1, $count + 1, 32768] as $position) {
             $this->postJson('/api/admin/programs', $this->payload($position))->assertUnprocessable()->assertJsonValidationErrors('sort_order');
         }
-        $this->deleteJson('/api/admin/programs/'.$ids[0])->assertUnprocessable()->assertJsonValidationErrors('program');
+        $this->deleteJson('/api/admin/programs/'.$ids[0])->assertUnprocessable()->assertJsonValidationErrors('confirmation');
         $this->assertSame($before, Program::orderBy('id')->get()->toArray());
+    }
+
+    public function test_confirmed_delete_removes_paid_transactions_and_learning_without_touching_other_programs(): void
+    {
+        [$target, $other] = $this->legacyPrograms();
+        $expected = array_values(array_diff($this->orderedIds(), [$target]));
+        $user = User::create(['name' => 'Student', 'email' => 'program-purge@example.test', 'whatsapp' => '081993338889', 'password' => 'Password123!']);
+        $affiliate = DB::table('affiliates')->insertGetId(['name' => 'Partner', 'code' => 'PURGE', 'status' => 'active']);
+        $invoices = $commissions = $chapters = [];
+        foreach ([$target, $other] as $id) {
+            $offer = ProgramOffer::create(['program_id' => $id, 'plan_code' => 'lms', 'duration_months' => 1, 'base_price' => 100000, 'currency' => 'IDR', 'status' => 'active']);
+            $invoice = ['user_id' => $user->id, 'program_id' => $id, 'program_offer_id' => $offer->id, 'plan_code' => 'lms',
+                'status' => 'active', 'paid_at' => now(), 'base_price' => 100000, 'discount_percent' => 0, 'discount_amount' => 0,
+                'total_price' => 100000, 'currency' => 'IDR', 'duration_months' => 1];
+            $invoices[$id] = DB::table('invoices')->insertGetId($invoice + ['reference' => Str::uuid()]);
+            $grant = DB::table('access_grants')->insertGetId(['user_id' => $user->id, 'program_id' => $id, 'source_invoice_id' => $invoices[$id],
+                'plan_code' => 'lms', 'status' => 'active', 'starts_at' => today(), 'ends_at' => today()->addMonth()]);
+            DB::table('invoices')->insert($invoice + ['reference' => Str::uuid(), 'renewal_grant_id' => $grant]);
+            $attribution = ['invoice_id' => $invoices[$id], 'affiliate_id' => $affiliate];
+            DB::table('invoice_attributions')->insert($attribution);
+            $commissions[$id] = DB::table('commissions')->insertGetId($attribution + ['status' => 'paid', 'paid_at' => today(), 'rate' => 10, 'amount' => 10000]);
+            $chapters[$id] = DB::table('chapters')->insertGetId(['program_id' => $id, 'chapter_number' => 1, 'title' => 'Bab 1']);
+            DB::table('learning_attempts')->insert(['user_id' => $user->id, 'chapter_id' => $chapters[$id], 'kind' => 'audio', 'content_snapshot' => '{}', 'grading_snapshot' => '{}']);
+            DB::table('gamification_rewards')->insert(['user_id' => $user->id, 'reward_key' => 'chapter:'.$chapters[$id], 'xp' => 30, 'activity_on' => today(), 'created_at' => now()]);
+        }
+        DB::table('gamification_days')->insert(['user_id' => $user->id, 'activity_on' => today(), 'xp' => 60]);
+
+        $payout = DB::table('payouts')->insertGetId(['affiliate_id' => $affiliate, 'request_key' => Str::uuid(), 'amount' => 20000, 'paid_at' => today()]);
+        foreach ($commissions as $commission) {
+            DB::table('payout_commissions')->insert(['payout_id' => $payout, 'commission_id' => $commission]);
+        }
+        $withdrawal = DB::table('affiliate_withdrawals')->insertGetId(['affiliate_id' => $affiliate, 'request_key' => Str::uuid(),
+            'amount' => 10000, 'fee' => 0, 'destination' => 'test', 'destination_masked' => 'test', 'fingerprint' => str_repeat('a', 64)]);
+        DB::table('affiliate_withdrawal_allocations')->insert(['withdrawal_id' => $withdrawal, 'commission_id' => $commissions[$target], 'amount' => 10000]);
+        $credit = DB::table('referral_learning_credits')->insertGetId(['reference' => Str::uuid(), 'user_id' => $user->id,
+            'source_invoice_id' => $invoices[$target], 'amount' => 10000]);
+        DB::table('referral_credit_uses')->insert(['invoice_id' => $invoices[$other], 'credit_id' => $credit, 'amount' => 10000, 'status' => 'used']);
+
+        $this->deleteJson('/api/admin/programs/'.$target, ['confirmation' => true])->assertOk();
+        $this->assertOrder($expected);
+        $this->assertDatabaseMissing('affiliate_withdrawals', ['id' => $withdrawal]);
+        $this->assertDatabaseMissing('referral_learning_credits', ['id' => $credit]);
+        $this->assertDatabaseMissing('referral_credit_uses', ['credit_id' => $credit]);
+        $this->assertDatabaseHas('invoices', ['id' => $invoices[$other], 'status' => 'active']);
+        foreach (['program_offers', 'invoices', 'access_grants', 'chapters'] as $table) {
+            $this->assertDatabaseMissing($table, ['program_id' => $target]);
+            $this->assertDatabaseHas($table, ['program_id' => $other]);
+        }
+        $this->assertDatabaseMissing('invoice_attributions', ['invoice_id' => $invoices[$target]]);
+        $this->assertDatabaseMissing('commissions', ['id' => $commissions[$target]]);
+        $this->assertDatabaseHas('payout_commissions', ['payout_id' => $payout, 'commission_id' => $commissions[$other]]);
+        $this->assertDatabaseMissing('learning_attempts', ['chapter_id' => $chapters[$target]]);
+        $this->assertDatabaseHas('gamification_days', ['user_id' => $user->id, 'xp' => 30]);
     }
 
     public function test_offer_failure_rolls_back_insert_and_order(): void

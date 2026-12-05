@@ -65,7 +65,7 @@ class LearningContentService
         if ($resource === 'chapters') {
             return $rules + [
                 'program_id' => [$required, 'required', 'integer', 'exists:programs,id'],
-                'chapter_number' => [$required, 'required', 'integer', 'min:1', 'max:2147483647'],
+                'chapter_number' => ['sometimes', 'required', 'integer', 'min:1', 'max:2147483647'],
                 'title' => $title,
                 'mini_checkpoint_duration_minutes' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:2147483647'],
                 'mini_checkpoint_passing_score' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:100'],
@@ -281,6 +281,13 @@ class LearningContentService
                         throw ValidationException::withMessages(['program_id' => 'Flashcards are not supported by the selected program family.']);
                     }
                     $family = $program->family;
+                    if (! $model->exists && ! array_key_exists('chapter_number', $data)) {
+                        $lastNumber = Chapter::where('program_id', $model->program_id)->max('chapter_number');
+                        if ($lastNumber >= 2147483647) {
+                            throw ValidationException::withMessages(['chapter_number' => 'No internal chapter number is available.']);
+                        }
+                        $model->chapter_number = (int) $lastNumber + 1;
+                    }
                     $duplicate = Chapter::where('program_id', $model->program_id)
                         ->where('chapter_number', $model->chapter_number)
                         ->when($model->exists, fn ($query) => $query->whereKeyNot($model->getKey()))->exists();
@@ -480,8 +487,7 @@ class LearningContentService
     {
         return Chapter::where('program_id', $programId)
             ->when($exceptId !== null, fn ($query) => $query->whereKeyNot($exceptId))
-            ->orderBy('sort_order')->orderBy('chapter_number')->orderBy('id')
-            ->lockForUpdate()->get();
+            ->inCurriculumOrder()->lockForUpdate()->get();
     }
 
     private function normalizeChapters(\Illuminate\Database\Eloquent\Collection $chapters): void

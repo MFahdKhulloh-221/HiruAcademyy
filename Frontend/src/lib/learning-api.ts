@@ -6,6 +6,7 @@ export type LearningResource = { id: number; title: string; description?: string
 export type LearningModule = LearningResource & { module_type: "grammar" | "kanji" | "general"; file_url: string | null; file_url_resolved_url?: string | null };
 export type CanonicalChapter = LearningResource & {
   chapter_number: number;
+  display_number: number;
   access: string;
   video_lessons?: (LearningResource & { video_url: string | null; video_url_resolved_url?: string | null })[];
   modules?: LearningModule[];
@@ -23,7 +24,7 @@ export type LibraryModule = {
   description: string;
   level: string;
   program: LearningProgram;
-  chapter: { id: number; chapter_number: number; title: string };
+  chapter: { id: number; chapter_number: number; display_number: number; title: string };
   file_url?: string | null;
   file_url_resolved_url?: string | null;
   href: string;
@@ -36,6 +37,7 @@ export type FlashcardDeck = {
   program_name: string;
   level: string;
   chapter_number: number;
+  display_number: number;
   chapter_title: string;
   title: string;
   category: string;
@@ -67,7 +69,7 @@ export type OverallProgressData = {
   accuracy: number;
   active_program: { name: string; level: string; percentage: number };
   programs: { code: string; name: string; level: string; required: number; completed: number; percentage: number }[];
-  chapters: { chapter_id: number; program_code: string; chapter_number: number; title: string; required: number; completed: number; percentage: number; is_complete: boolean }[];
+  chapters: { chapter_id: number; program_code: string; chapter_number: number; display_number: number; title: string; required: number; completed: number; percentage: number; is_complete: boolean }[];
 };
 
 export function programCode(slug: string) { return slug === "ssw-pengolahan-makanan" ? "ssw-food" : slug.toLowerCase(); }

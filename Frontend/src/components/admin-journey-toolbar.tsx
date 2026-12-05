@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { ReactNode } from "react";
 import { AdminPageHeader } from "@/components/admin-primitives";
+import { adminChapterLabel, type AdminChapter } from "@/lib/admin-learning-api";
 
 export const journeyContentRoutes: Record<string, string> = {
   "Video Lesson": "/admin/video-lesson",
@@ -37,13 +38,13 @@ export function AdminJourneyLinks({ current }: { current: string }) {
 }
 
 export function AdminJourneyToolbar({ programs, chapters, program, chapter, onProgram, onChapter, children, requireProgram = false, singleChapter = false }: {
-  programs: readonly { id: number; name: string }[]; chapters?: readonly { id: number; program_id: number; title: string }[];
+  programs: readonly { id: number; name: string }[]; chapters?: readonly Pick<AdminChapter, "id" | "program_id" | "title" | "status" | "display_number">[];
   singleChapter?: boolean; requireProgram?: boolean; program: string; chapter?: string; onProgram: (value: string) => void; onChapter?: (value: string) => void; children: ReactNode;
 }) {
   return <div className="admin-journey-toolbar">
     <div className="admin-journey-filters">
       <label className="admin-field">Program<select aria-label="Program" value={program} onChange={event => onProgram(event.target.value)}>{!requireProgram && <option value="">Pilih Program</option>}{programs.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-      {chapters && <label className="admin-field">Chapter<select aria-label="Chapter" disabled={singleChapter && !program} value={chapter ?? ""} onChange={event => onChapter?.(event.target.value)}><option value="">{singleChapter ? "Pilih chapter" : "Semua Chapter"}</option>{chapters.filter(item => !program || String(item.program_id) === program).map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
+      {chapters && <label className="admin-field">Chapter<select aria-label="Chapter" disabled={singleChapter && !program} value={chapter ?? ""} onChange={event => onChapter?.(event.target.value)}><option value="">{singleChapter ? "Pilih chapter" : "Semua Chapter"}</option>{chapters.filter(item => !program || String(item.program_id) === program).map(item => <option key={item.id} value={item.id}>{!program && `${programs.find(parent => parent.id === item.program_id)?.name ?? "Program"} · `}{adminChapterLabel(item)}</option>)}</select></label>}
     </div>
     <div className="admin-journey-actions">{children}</div>
   </div>;

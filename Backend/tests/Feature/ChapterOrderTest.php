@@ -57,6 +57,30 @@ class ChapterOrderTest extends TestCase
         }
     }
 
+    public function test_display_numbers_rank_published_chapters_before_subset_filters(): void
+    {
+        $service = app(LearningContentService::class);
+        $program = $this->program('display');
+        $one = $this->chapter($program, 1, 0);
+        $two = $this->chapter($program, 2, 4);
+        $draft = $this->chapter($program, 3, 1);
+        $four = $this->chapter($program, 4, 4);
+        foreach ([$one, $two, $four] as $chapter) {
+            $service->save('chapters', ['status' => 'published'], $chapter);
+        }
+
+        $rows = fn () => Chapter::withDisplayNumber()->where('program_id', $program->id)->inCurriculumOrder();
+        $this->assertSame([1, null, 2, 3], $rows()->get()->pluck('display_number')->all());
+        $this->assertSame(3, $rows()->findOrFail($four->id)->display_number);
+        $service->save('chapters', ['status' => 'published'], $draft);
+        $this->assertSame(4, $rows()->findOrFail($four->id)->display_number);
+        $service->save('chapters', ['status' => 'draft'], $two);
+        $this->assertSame(3, $rows()->findOrFail($four->id)->display_number);
+        $service->save('chapters', ['sort_order' => 0], $four);
+        $this->assertSame(1, $rows()->findOrFail($four->id)->display_number);
+        $this->assertSame(4, $four->fresh()->chapter_number);
+    }
+
     public function test_create_insert_append_parent_move_and_delete_compact_only_affected_groups(): void
     {
         $service = app(LearningContentService::class);
