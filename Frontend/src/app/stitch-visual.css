@@ -7316,6 +7316,52 @@ video { height: auto; }
 .pricing-price-box { flex-wrap: wrap; column-gap: 8px; row-gap: 12px; }
 .pricing-discount-row { flex: 0 0 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; color: var(--muted); font-size: 13px; }
 .pricing-discount-row > span { color: var(--orange-dark); font-weight: 700; }
+/* Wrap only text beside the ribbon; keep card spacing unchanged. */
+.landing-price-card:has(.pricing-promo-badge) .pricing-card-header::before {
+  content: "";
+  float: right;
+  width: 52px;
+  height: 52px;
+}
+.landing-price-card:has(.pricing-promo-badge) > .pricing-floating-badge { left: min(50%, calc(100% - 140px)); }
+.landing-price-card .pricing-promo-badge {
+  position: absolute;
+  inset: -10px -10px auto auto;
+  transform: rotate(6deg);
+  transform-origin: top center;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 8px), 0 100%);
+  display: grid;
+  justify-items: center;
+  box-sizing: border-box;
+  width: 76px;
+  gap: 2px;
+  padding: 6px 6px 12px;
+  background: #dc2626;
+  color: #fff;
+  text-align: center;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+@media (max-width: 639px) {
+  .landing-price-card .pricing-promo-badge { inset: -6px -4px auto auto; width: 68px; }
+  .landing-price-card:has(.pricing-promo-badge) .pricing-card-header::before { width: 52px; height: 56px; }
+}
+.landing-price-card .pricing-promo-name {
+  display: -webkit-box;
+  width: 100%;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+.landing-price-card .pricing-promo-badge b { width: 100%; margin-top: 4px; padding-top: 4px; border-top: 1px solid rgb(255 255 255 / 45%); font-size: 21px; font-weight: 800; }
+.landing-price-card:has(.pricing-promo-saving) .pricing-amount { color: #000; }
+.landing-price-card .pricing-discount-row > s { color: #626978; }
+.landing-price-card .pricing-promo-saving { display: flex; flex: 0 0 100%; align-items: center; gap: 6px; color: #15803d; font-size: 14px; font-weight: 700; }
+.landing-price-card .pricing-promo-saving svg { flex: none; width: 16px; height: 16px; }
 .pricing-price-box .pricing-amount { overflow-wrap: anywhere; line-height: 1.2; min-width: 0; }
 
 /* Price and progress states scoped to existing student cards. */

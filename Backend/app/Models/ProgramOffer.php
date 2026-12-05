@@ -34,6 +34,7 @@ class ProgramOffer extends Model
         return [
             'base_price' => $this->base_price,
             'promotion' => $promotion === null ? null : [
+                'name' => $promotion->name,
                 'discount_percent' => $promotion->discount_percent,
                 'starts_at' => $promotion->starts_at?->format('Y-m-d'),
                 'ends_at' => $promotion->ends_at?->format('Y-m-d'),

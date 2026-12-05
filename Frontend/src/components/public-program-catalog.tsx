@@ -122,7 +122,7 @@ export function PublicProgramCatalog({ program: detailProgram }: { program?: str
         {ready && selected.family === "jlpt" && <div className="pricing-grid">{landingOffers.map(offer => {
           const price = availableOffers.find(item => item.plan_code === offer.id);
           const free = offer.id === "free";
-          return <LandingPriceCard key={offer.id} offer={{ ...offer, href: free && authenticated ? "/dashboard" : offer.href }} price={free ? 0 : price?.effective_price ?? null} normalPrice={price?.base_price} discountPercent={price?.discount_percent} months={price?.duration_months ?? ""} promotion={price?.promotion} unavailable={!free && !price} selected={requestedPlan === offer.id && selectedOffer?.plan_code === offer.id} onSelect={() => choose(selected.code, offer.id)} />;
+          return <LandingPriceCard key={offer.id} offer={{ ...offer, href: free && authenticated ? "/dashboard" : offer.href }} price={free ? 0 : price?.effective_price ?? null} normalPrice={price?.base_price} discountPercent={price?.discount_percent} months={price?.duration_months ?? ""} promotion={free ? null : price?.promotion} unavailable={!free && !price} selected={requestedPlan === offer.id && selectedOffer?.plan_code === offer.id} onSelect={() => choose(selected.code, offer.id)} />;
         })}</div>}
       </section>}
 
