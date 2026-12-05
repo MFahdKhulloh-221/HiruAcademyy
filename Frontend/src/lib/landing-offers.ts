@@ -31,7 +31,7 @@ export const landingOffers = [
       "Rekaman kelas dan evaluasi hasil belajar",
     ],
     cta: "Pilih Bersama Sensei",
-    href: "/program?plan=sensei",
+    href: "/program?plan=sensei&from=pricing#program-selection",
   },
   {
     id: "lms",
@@ -48,6 +48,6 @@ export const landingOffers = [
       "Akses komunitas serta sertifikat digital",
     ],
     cta: "Pilih Mandiri",
-    href: "/program?plan=lms",
+    href: "/program?plan=lms&from=pricing#program-selection",
   },
 ];

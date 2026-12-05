@@ -25,7 +25,7 @@ async function catalogApi(page: Page, options: { guest?: boolean; expired?: bool
     const data = { id: offer.id, program: { code: program.code, slug: program.slug, name: program.name }, plan_code: offer.plan_code, base_price: offer.base_price, currency: offer.currency, duration_months: offer.duration_months, effective_price: offer.base_price - discount_amount, discount_amount, discount_percent, promotion: discount_percent ? { starts_at: promo.starts_at, ends_at: promo.ends_at } : null };
     return admin ? { ...data, program_id: program.id, status: offer.status, program_status: program.status } : data;
   }
-  await page.route(/\/api\/(public\/(programs|offers)|admin\/(programs|offers|promotions)(\/\d+)?|student\/(invoices|access)|me)$/, async route => {
+  await page.route(/\/api\/(public\/(programs|offers)|admin\/(programs|offers|promotions)(\/\d+)?|student\/(invoices|access)|me)(\?.*)?$/, async route => {
     const path = new URL(route.request().url()).pathname;
     if (failures.has(path)) { await route.fulfill({ status: 503, json: { message: "Katalog sementara gagal dimuat" } }); return; }
     if (path === "/api/me") {
@@ -196,22 +196,59 @@ test("admin promo editor handles optional dates and rounding preview", async ({ 
   expect(api.mutations.length).toBeGreaterThan(0);
 });
 
-for (const cta of ["Pilih Coba Gratis", "Pilih Bersama Sensei", "Pilih Mandiri"]) {
-  test(`landing ${cta} opens program selection without preselecting offer`, async ({ page }) => {
-    const api = await catalogApi(page);
+test("landing free pricing opens registration directly", async ({ page }) => {
+  await catalogApi(page, { guest: true });
+  await page.goto("/");
+  await page.getByRole("link", { name: "Pilih Coba Gratis", exact: true }).click();
+  await expect(page).toHaveURL(/\/register$/);
+});
+
+for (const [plan, cta, program, name, price, months, method] of [
+  ["lms", "Pilih Mandiri", "ssw-food", "SSW Pengolahan Makanan", 240000, 4, "Belajar Mandiri"],
+  ["sensei", "Pilih Bersama Sensei", "n1", "JLPT N1", 250000, 4, "Kelas bersama Sensei"],
+] as const) {
+  test(`landing ${plan} pricing carries method through program selection`, async ({ page }) => {
+    const api = await catalogApi(page, { guest: true });
     api.offers.find(item => item.id === 10)!.base_price = 500000;
     await page.goto("/");
-    const card = page.locator(".landing-price-card").filter({ has: page.getByRole("link", { name: "Pilih Mandiri", exact: true }) });
-    await expect(card).toContainText(formatProgramPrice(200000));
     const link = page.getByRole("link", { name: cta, exact: true });
-    await expect(link).toHaveAttribute("href", "/program");
+    if (plan === "lms") await expect(page.locator(".landing-price-card").filter({ has: link })).toContainText(formatProgramPrice(200000));
     await link.click();
-    await expect(page).toHaveURL(/\/program$/);
+    await expect(page).toHaveURL(new RegExp(`/program\\?plan=${plan}&from=pricing#program-selection$`));
     await expect(page.getByRole("heading", { name: "Mulai perjalanan bahasa Jepangmu" })).toBeInViewport();
     await expect(page.getByRole("region", { name: "Program JLPT", exact: true })).toBeInViewport();
+    await expect(page.getByRole("heading", { name: /Pilih metode belajar/ })).toHaveCount(0);
+    await page.getByRole("button", { name: `Pilih ${name}`, exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Ringkasan Pilihan", exact: true })).toBeInViewport();
+    await expect(summary(page)).toContainText(name);
+    await expect(summary(page)).toContainText(method);
+    await expect(summary(page)).toContainText(formatProgramPrice(price));
+    await expect(summary(page)).toContainText(`${months} bulan`);
+    await expect(summary(page).getByRole("link", { name: "Lanjutkan Pendaftaran" })).toHaveAttribute("href", `/register?program=${program}&plan=${plan}`);
+    await page.reload();
+    await expect(summary(page)).toContainText(method);
+    await page.getByRole("button", { name: "Ubah Pilihan", exact: true }).click();
+    await expect(page.getByRole("heading", { name: /Pilih metode belajar/ })).toBeInViewport();
+    const alternate = plan === "lms" ? "sensei" : "lms";
+    await page.getByRole("button", { name: plan === "lms" ? "Pilih Bersama Sensei" : "Pilih Mandiri", exact: true }).click();
+    await expect(summary(page).getByRole("link", { name: "Lanjutkan Pendaftaran" })).toHaveAttribute("href", `/register?program=${program}&plan=${alternate}`);
+    await page.getByRole("button", { name: "Pilih JLPT N5", exact: true }).click();
+    await expect(summary(page).getByRole("link", { name: "Lanjutkan Pendaftaran" })).toHaveAttribute("href", `/register?program=n5&plan=${alternate}`);
     expect(api.writes).toEqual([]);
   });
 }
+
+test("direct program access requires an explicit method choice", async ({ page }) => {
+  await catalogApi(page, { guest: true });
+  await page.goto("/program");
+  await page.getByRole("button", { name: "Pilih JLPT N1", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /Pilih metode belajar.*JLPT N1/ })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Pilih Mandiri", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(summary(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Pilih Mandiri", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Ringkasan Pilihan", exact: true })).toBeInViewport();
+  await expect(summary(page).getByRole("link", { name: "Lanjutkan Pendaftaran" })).toHaveAttribute("href", "/register?program=n1&plan=lms");
+});
 
 test("catalog API error offers explicit retry", async ({ page }) => {
   const api = await catalogApi(page);

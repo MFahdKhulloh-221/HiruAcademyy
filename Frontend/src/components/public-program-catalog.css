@@ -55,7 +55,8 @@
   box-shadow: 0 10px 24px rgb(32 39 51 / 8%);
 }
 .program-journey .public-level.selected {
-  border-color: #f48220;
+  background: #FFF7EF;
+  border-color: var(--action-primary);
   box-shadow: 0 0 0 1px #f48220, 0 6px 20px rgb(244 130 32 / 8%);
 }
 .program-journey .journey-card-label {
@@ -119,7 +120,7 @@
 .program-journey .public-level li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .program-journey .public-level li svg { color: #954900; flex-shrink: 0; }
 .program-journey .public-level > .button { width: 100%; min-height: 46px; margin-top: auto; white-space: normal; }
-.program-journey .public-level.selected > .button { background: #f48220; border-color: #f48220; color: #5a2a00; }
+.program-journey .public-level.selected > .button { background: var(--action-primary); border-color: var(--action-primary); color: var(--action-primary-text); }
 .program-journey .public-level:not(.selected) > .button { background: #fff; border: 1px solid #e4e5ec; box-shadow: 0 1px 3px rgb(32 39 51 / 5%); }
 .program-journey .public-levels > .public-level { min-height: 0; gap: 8px; }
 .program-journey .level-section .journey-level-title { margin-top: 12px; }
@@ -127,14 +128,20 @@
 .program-journey .public-levels > .journey-placement { border-style: dashed; background: #fff; }
 .program-journey .journey-other-program { order: 1; }
 .program-journey .journey-compass { width: 40px; height: 40px; color: #f48220; }
-.program-page.program-journey :is(.public-levels, .pricing-grid, .journey-confirmation) :is(.public-level, .pricing-card, .program-summary-card) :is(h2, h3, p, li, span, strong, small, a, button) {
+.program-page.program-journey :is(.public-levels, .pricing-grid, .journey-confirmation) :is(.public-level, .pricing-card, .program-summary-card) :is(h2, h3, p, li, span, strong, small, a, button):not(.button) {
   color: #000;
 }
 .program-journey .journey-placement h2 { font-size: 26px; }
-.program-journey .journey-placement > .button:hover {
-  background: #f48220;
-  border-color: #f48220;
-  color: #000;
+@media (hover: hover) {
+  .program-journey .public-level > .button:hover:not(:disabled, [aria-disabled="true"]) {
+    background: var(--action-secondary-hover);
+    color: var(--navy);
+  }
+  .program-journey .public-level.selected > .button:hover:not(:disabled, [aria-disabled="true"]) {
+    background: var(--action-primary-hover);
+    border-color: var(--action-primary-hover);
+    color: var(--action-primary-text);
+  }
 }
 .program-journey .pricing-grid {
   display: grid;
@@ -208,6 +215,7 @@
   letter-spacing: normal;
 }
 .program-journey .public-level.selected .feature-check { background: var(--orange); color: #5a2a00; }
+.program-journey #program-selection,
 .program-journey #program-pricing,
 .program-journey #program-summary { scroll-margin-top: 100px; }
 

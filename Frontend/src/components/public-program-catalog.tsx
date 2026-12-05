@@ -25,17 +25,23 @@ export function PublicProgramCatalog({ program: detailProgram }: { program?: str
   const otherPrograms = programs.data.filter(item => item.family !== "jlpt");
   const { authenticated, loading: authLoading } = useAuth();
   const search = useSearchParams();
-  const requestedProgram = search.get("program") ?? search.get("level") ?? search.get("placement") ?? detailProgram ?? (search.has("plan") ? "" : undefined);
-  const selected = requestedProgram !== null && requestedProgram !== undefined
-    ? programs.data.find(item => [item.code, item.slug].some(value => commercialCode(value) === commercialCode(requestedProgram)))
-    : catalogPrograms[0] ?? otherPrograms[0];
-  const availableOffers = selected ? pricing.data.filter(offer => offer.program.code.toLowerCase() === selected.code.toLowerCase()) : [];
   const requestedPlan = search.get("plan");
+  const fromPricing = search.get("from") === "pricing" && (requestedPlan === "lms" || requestedPlan === "sensei" || requestedPlan === "free");
+  const requestedProgram = search.get("program") ?? search.get("level") ?? search.get("placement") ?? detailProgram ?? (requestedPlan !== null && !fromPricing ? "" : undefined);
+  const selected = requestedProgram !== undefined
+    ? programs.data.find(item => [item.code, item.slug].some(value => commercialCode(value) === commercialCode(requestedProgram)))
+    : fromPricing ? undefined : catalogPrograms[0] ?? otherPrograms[0];
+  const availableOffers = selected ? pricing.data.filter(offer => offer.program.code.toLowerCase() === selected.code.toLowerCase()) : [];
   const selectedOffer = requestedPlan === "free" && selected?.family === "jlpt"
     ? { program: selected, plan_code: "free", base_price: 0, effective_price: 0, currency: "IDR", duration_months: 0, discount_percent: 0 }
-    : requestedPlan !== null ? availableOffers.find(offer => offer.plan_code === requestedPlan) : availableOffers.find(offer => offer.plan_code === "lms") ?? availableOffers[0];
-  const unavailable = !programs.loading && !programs.error && requestedProgram != null && !selected;
-  const ready = !programs.loading && !programs.error && !pricing.loading && !pricing.error;
+    : availableOffers.find(offer => offer.plan_code === requestedPlan);
+  const catalogReady = !programs.loading && !programs.error;
+  const unavailable = catalogReady && requestedProgram !== undefined && !selected;
+  const ready = catalogReady && !pricing.loading && !pricing.error;
+
+  useEffect(() => {
+    if (catalogReady && fromPricing && !requestedProgram) document.getElementById("program-selection")?.scrollIntoView({ block: "start" });
+  }, [catalogReady, fromPricing, requestedProgram]);
 
   useEffect(() => {
     if (ready && requestedProgram && requestedPlan) document.getElementById("program-summary")?.scrollIntoView({ block: "start" });
@@ -48,7 +54,14 @@ export function PublicProgramCatalog({ program: detailProgram }: { program?: str
     if (plan) url.searchParams.set("plan", plan);
     else url.searchParams.delete("plan");
     url.hash = plan ? "program-summary" : "program-pricing";
-    window.history.pushState(null, "", url);
+    if (url.href !== window.location.href) window.history.pushState(null, "", url);
+    if (!plan || (requestedProgram === program && requestedPlan === plan)) {
+      document.getElementById(url.hash.slice(1))?.scrollIntoView({ block: "start" });
+    }
+  }
+
+  function chooseProgram(program: string) {
+    choose(program, fromPricing ? requestedPlan ?? undefined : undefined);
   }
 
   function checkoutHref(offer: PublicOffer) {
@@ -63,20 +76,20 @@ export function PublicProgramCatalog({ program: detailProgram }: { program?: str
     {unavailable && <section className="public-section"><h1>Program tidak tersedia</h1><p role="status">Program {requestedProgram} belum tersedia atau sedang nonaktif.</p><Link className="button button-secondary" href="/program">Lihat program aktif</Link></section>}
     {!programs.loading && !programs.error && !programs.data.length && <p role="status">Belum ada program tersedia.</p>}
 
-    {selected && !programs.loading && !programs.error && <>
-      <header className="public-section journey-section-heading">
+    {catalogReady && !unavailable && programs.data.length > 0 && <>
+      <header id="program-selection" className="public-section journey-section-heading">
         <h1>Mulai perjalanan bahasa Jepangmu</h1>
-        <p>Pilih program, lalu tentukan metode belajar yang paling sesuai.</p>
+        <p>{fromPricing ? "Pilih program untuk melihat ringkasan pilihanmu." : "Pilih program, lalu tentukan metode belajar yang paling sesuai."}</p>
       </header>
       {catalogPrograms.length > 0 && <section className="public-section level-section" aria-label="Program JLPT">
         <div className="public-levels">{catalogPrograms.map(item => {
           const level = item.family === "jlpt" ? levelCatalog.find(level => level.code.toLowerCase() === item.code.toLowerCase()) : undefined;
-          return <article className={`public-level${item.family !== "jlpt" ? " journey-other-program" : ""}${selected.code === item.code ? " selected" : ""}`} key={item.code}>
-            <button type="button" className="journey-card-select" aria-label={`Pilih kartu ${item.name}`} aria-pressed={selected.code === item.code} onClick={() => { choose(item.code); }} />
-            <div className="journey-card-label">{selected.code === item.code && <span className="journey-selected"><LuCheck aria-hidden="true" /> Dipilih</span>}</div>
+          return <article className={`public-level${item.family !== "jlpt" ? " journey-other-program" : ""}${selected?.code === item.code ? " selected" : ""}`} key={item.code}>
+            <button type="button" className="journey-card-select" aria-label={`Pilih kartu ${item.name}`} aria-pressed={selected?.code === item.code} onClick={() => chooseProgram(item.code)} />
+            <div className="journey-card-label">{selected?.code === item.code && <span className="journey-selected"><LuCheck aria-hidden="true" /> Dipilih</span>}</div>
             <h2 className={level ? "journey-level-title" : undefined}>{level ? <><span>{level.code}</span><span className="journey-level-japanese" lang="ja">日本語能力試験</span></> : item.name}</h2>
             {level && <h3>{level.title}</h3>}<p>{item.description}</p>
-            <button type="button" className="button button-secondary" aria-pressed={selected.code === item.code} onClick={() => { choose(item.code); document.getElementById("program-pricing")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" }); }}>Pilih {item.name}</button>
+            <button type="button" className="button button-secondary" aria-pressed={selected?.code === item.code} onClick={() => chooseProgram(item.code)}>Pilih {item.name}</button>
           </article>;
         })}
           {catalogPrograms.filter(item => item.family === "jlpt").length === 5 && <article className="public-level journey-placement">
@@ -89,34 +102,34 @@ export function PublicProgramCatalog({ program: detailProgram }: { program?: str
 
       {otherPrograms.length > 0 && <section className="public-section" aria-labelledby="other-programs-heading">
         <div className="journey-section-heading"><h2 id="other-programs-heading">Program Lainnya</h2></div>
-        <div className="public-levels">{otherPrograms.map(item => <article className={`public-level journey-other-program${selected.code === item.code ? " selected" : ""}`} key={item.code}>
-          <button type="button" className="journey-card-select" aria-label={`Pilih kartu ${item.name}`} aria-pressed={selected.code === item.code} onClick={() => { choose(item.code); }} />
-          <div className="journey-card-label">{selected.code === item.code && <span className="journey-selected"><LuCheck aria-hidden="true" /> Dipilih</span>}</div>
+        <div className="public-levels">{otherPrograms.map(item => <article className={`public-level journey-other-program${selected?.code === item.code ? " selected" : ""}`} key={item.code}>
+          <button type="button" className="journey-card-select" aria-label={`Pilih kartu ${item.name}`} aria-pressed={selected?.code === item.code} onClick={() => chooseProgram(item.code)} />
+          <div className="journey-card-label">{selected?.code === item.code && <span className="journey-selected"><LuCheck aria-hidden="true" /> Dipilih</span>}</div>
           <h2>{item.name}</h2><p>{item.description}</p>
-          <button type="button" className="button button-secondary" aria-pressed={selected.code === item.code} onClick={() => { choose(item.code); document.getElementById("program-pricing")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" }); }}>Pilih {item.name}</button>
+          <button type="button" className="button button-secondary" aria-pressed={selected?.code === item.code} onClick={() => chooseProgram(item.code)}>Pilih {item.name}</button>
         </article>)}</div>
       </section>}
 
-      <section id="program-pricing" className="public-section program-pricing-section">
+      {selected && <section id="program-pricing" className="public-section program-pricing-section">
         <div className="journey-section-heading"><h2>Pilih metode belajar — {selected.name}</h2><p>{selected.description}</p></div>
         {pricing.loading && <LoadingSkeleton variant="cards" label="Memuat harga…" />}
         {pricing.error && <div role="alert">Harga belum dapat dimuat. {pricing.error} <button type="button" onClick={pricing.reload}>Coba lagi</button></div>}
         {ready && !availableOffers.length && <p role="status">Paket program ini belum tersedia.</p>}
         {ready && selected.family !== "jlpt" && <div className="pricing-grid">{availableOffers.map(price => {
           const template = landingOffers.find(offer => offer.id === price.plan_code);
-          return <LandingPriceCard key={price.plan_code} offer={{ ...landingOffers[0], ...template, title: template?.title ?? price.plan_code, description: selected.description ?? "", points: [], badge: "", popular: false, cta: template?.cta ?? "Pilih Paket" }} price={price.effective_price} normalPrice={price.base_price} discountPercent={price.discount_percent} months={price.duration_months} promotion={price.promotion} selected={requestedPlan === price.plan_code && selectedOffer?.plan_code === price.plan_code} onSelect={() => { choose(selected.code, price.plan_code); document.getElementById("program-summary")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" }); }} />;
+          return <LandingPriceCard key={price.plan_code} offer={{ ...landingOffers[0], ...template, title: template?.title ?? price.plan_code, description: selected.description ?? "", points: [], badge: "", popular: false, cta: template?.cta ?? "Pilih Paket" }} price={price.effective_price} normalPrice={price.base_price} discountPercent={price.discount_percent} months={price.duration_months} promotion={price.promotion} selected={requestedPlan === price.plan_code && selectedOffer?.plan_code === price.plan_code} onSelect={() => choose(selected.code, price.plan_code)} />;
         })}</div>}
         {ready && selected.family === "jlpt" && <div className="pricing-grid">{landingOffers.map(offer => {
           const price = availableOffers.find(item => item.plan_code === offer.id);
           const free = offer.id === "free";
-          return <LandingPriceCard key={offer.id} offer={{ ...offer, href: free && authenticated ? "/dashboard" : offer.href }} price={free ? 0 : price?.effective_price ?? null} normalPrice={price?.base_price} discountPercent={price?.discount_percent} months={price?.duration_months ?? ""} promotion={price?.promotion} unavailable={!free && !price} selected={requestedPlan === offer.id && selectedOffer?.plan_code === offer.id} onSelect={() => { choose(selected.code, offer.id); document.getElementById("program-summary")?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block: "start" }); }} />;
+          return <LandingPriceCard key={offer.id} offer={{ ...offer, href: free && authenticated ? "/dashboard" : offer.href }} price={free ? 0 : price?.effective_price ?? null} normalPrice={price?.base_price} discountPercent={price?.discount_percent} months={price?.duration_months ?? ""} promotion={price?.promotion} unavailable={!free && !price} selected={requestedPlan === offer.id && selectedOffer?.plan_code === offer.id} onSelect={() => choose(selected.code, offer.id)} />;
         })}</div>}
-      </section>
+      </section>}
 
-      {ready && <section id="program-summary" className="public-section journey-confirmation">
+      {ready && selected && requestedPlan !== null && <section id="program-summary" className="public-section journey-confirmation">
         <div className="journey-section-heading"><h2>Ringkasan Pilihan</h2></div>
         <button type="button" className="button button-secondary" onClick={() => document.getElementById("program-pricing")?.scrollIntoView({ block: "start" })}>Ubah Pilihan</button>
-        {requestedPlan !== null && !selectedOffer && <p role="status">Paket yang dipilih tidak tersedia atau sudah nonaktif. Silakan pilih metode belajar lain.</p>}
+        {!selectedOffer && <p role="status">Paket yang dipilih tidak tersedia atau sudah nonaktif. Silakan pilih metode belajar lain.</p>}
         <aside className="program-summary-card compact-program-summary" aria-label="Ringkasan pilihan program dan paket">
           <div className="summary-card-inner">
             <div className="summary-program-info">

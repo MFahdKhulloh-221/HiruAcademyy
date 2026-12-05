@@ -34,6 +34,8 @@ for (const width of [1440, 768, 390]) {
     const summary = page.getByRole("complementary", { name: "Ringkasan pilihan program dan paket" });
     for (const [index, program] of programs.entries()) {
       await page.getByRole("button", { name: `Pilih ${program.name}`, exact: true }).click();
+      await expect(summary).toHaveCount(0);
+      await page.getByRole("button", { name: "Pilih Mandiri", exact: true }).click();
       await expect(summary).toContainText(program.name);
       await expect(summary).toContainText(`${index + 2} bulan`);
       await expect(summary.locator(".pricing-amount")).toContainText(`Rp${index + 1}00K`);
