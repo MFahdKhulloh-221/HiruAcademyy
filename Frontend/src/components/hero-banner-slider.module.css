@@ -93,11 +93,11 @@
   text-decoration:none;
   transition:background .2s, transform .2s, box-shadow .2s;
 }
-.primary { background:#f48220; color:#5a2a00; box-shadow:0 8px 18px rgba(244,130,32,.20); }
+.primary { background:var(--action-primary); color:var(--action-primary-text); box-shadow:0 8px 18px rgba(244,130,32,.20); }
 .secondary { background:rgba(255,255,255,.86); border:1px solid rgba(36,50,71,.28); color:#243247; }
 .primary:hover,.secondary:hover { transform:translateY(-2px); }
-.primary:hover { background:#fba04f; }
-.secondary:hover { background:#fff; }
+.primary:hover { background:var(--action-primary-hover); }
+.secondary:hover { background:var(--action-secondary-hover); color:var(--navy); }
 .primary:focus-visible,.secondary:focus-visible,.arrow:focus-visible,.dot:focus-visible,.pause:focus-visible {outline:3px solid #954900;outline-offset:3px;}
 .controls {position:absolute;inset:0;z-index:4;pointer-events:none;}
 .arrow,.dot {border:0;background:transparent;color:#243247;cursor:pointer;pointer-events:auto;}

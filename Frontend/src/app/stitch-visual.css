@@ -525,9 +525,11 @@ rt { color: var(--secondary); }
 .landing-sensei-heading h2 {
   margin: 0;
   color: var(--navy);
+  display: grid;
   font-size: clamp(30px, 4vw, 44px);
   line-height: 1.15;
   letter-spacing: -.035em;
+  padding-top: 16px;
 }
 .landing-sensei-heading p {
   margin: 10px 0 0;
@@ -551,8 +553,9 @@ rt { color: var(--secondary); }
   margin: auto;
 }
 .sensei-carousel-card {
-  position: absolute;
-  top: 16px;
+  position: relative;
+  grid-area: 1 / 1;
+  place-self: start;
   left: 50%;
   transform: translateX(calc(-50% + var(--sensei-position) * 292px)) scale(.88);
   opacity: .48;
@@ -564,6 +567,10 @@ rt { color: var(--secondary); }
   z-index: 2;
   transform: translateX(-50%) translateY(-8px) scale(1);
   opacity: 1;
+.landing-sensei .sensei-carousel-card .sensei-card-body > ul + p {
+  margin-block-start: 16px;
+  -webkit-line-clamp: unset;
+}
   filter: none;
   box-shadow: 0 24px 52px rgba(42, 49, 61, .16);
 }
