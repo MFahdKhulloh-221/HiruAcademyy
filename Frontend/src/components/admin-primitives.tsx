@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEditorNavigation } from "@/components/admin-editor-navigation";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { KeyboardEvent, ReactNode, RefObject, useEffect, useId, useRef } from "react";
 export { AdminShell } from "@/components/admin-shell";
@@ -10,8 +12,12 @@ export function AdminPageHeader({ title, description, eyebrow, actions, headingL
   return <header className="admin-page-header"><div>{eyebrow && <p className="admin-kicker">{eyebrow}</p>}<Heading>{title}</Heading>{description && <p>{description}</p>}</div>{actions && <div className="admin-page-actions">{actions}</div>}</header>;
 }
 
-export function AdminBreadcrumb({ items }: { items: readonly { label: string; href?: string }[] }) {
-  return <nav className="admin-breadcrumb" aria-label="Breadcrumb"><ol>{items.map((item, index) => <li key={`${item.label}-${index}`} aria-current={index === items.length - 1 ? "page" : undefined}>{item.href && index !== items.length - 1 ? <Link href={item.href}>{item.label}</Link> : item.label}</li>)}</ol></nav>;
+export type AdminBreadcrumbItem = { label: string; href?: string; onSelect?: () => void; guard?: boolean };
+
+export function AdminBreadcrumb({ items }: { items: readonly AdminBreadcrumbItem[] }) {
+  const navigation = useEditorNavigation();
+  const router = useRouter();
+  return <nav className="admin-breadcrumb" aria-label="Breadcrumb"><ol>{items.map(({ label, href, onSelect, guard }, index) => <li key={`${label}-${index}`} aria-current={index === items.length - 1 ? "page" : undefined}>{index > 0 && <span aria-hidden="true">›</span>}{index === items.length - 1 ? label : onSelect ? <button type="button" onClick={() => guard && navigation ? navigation.request(onSelect) : onSelect()}>{label}</button> : href ? <Link href={href} onNavigate={event => { if (navigation) { event.preventDefault(); navigation.request(() => router.push(href)); } }}>{label}</Link> : label}</li>)}</ol></nav>;
 }
 
 export function AdminToolbar({ children }: { children: ReactNode }) { return <div className="admin-toolbar">{children}</div>; }

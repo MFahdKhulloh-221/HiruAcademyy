@@ -5,7 +5,8 @@ import { FiEdit2, FiEye, FiFileText, FiSave, FiSend, FiTrash2, FiUpload } from "
 import { useEditorNavigation } from "@/components/admin-editor-navigation";
 import { useContent } from "@/lib/public-content-api";
 import { useLearningRequest } from "@/components/learning-hooks";
-import { adminAssessmentApi } from "@/lib/admin-tryout-api";
+import { adminAssessmentApi, loadTryOutCollections, type TryOutCollection } from "@/lib/admin-tryout-api";
+import { AdminTryOutCollections } from "@/components/admin-tryout-collections";
 import { AdminTryoutQuestionBuilder } from "@/components/admin-tryout-question-builder";
 import { AdminDataTable, AdminDialog, AdminPageHeader, AdminSection, AdminShell, AdminStatusBadge, AdminTabs } from "@/components/admin-primitives";
 import { AdminErrorDialog } from "@/components/admin-error-dialog";
@@ -26,7 +27,7 @@ function StudioNavigationGuard({ dirty, saving, discard }: { dirty: boolean; sav
   return null;
 }
 
-function AssessmentWorkspace({ kind, navigation }: { kind: AdminAssessmentKind; navigation?: ReactNode }) {
+function AssessmentWorkspace({ kind, navigation, collectionMode = false }: { kind: AdminAssessmentKind; navigation?: ReactNode; collectionMode?: boolean }) {
   const mini = kind === "mini";
   const title = mini ? "Mini Checkpoint" : kind === "checkpoint" ? "Checkpoint" : "Try Out";
   const currentPath = kind === "checkpoint" ? "/admin/checkpoint" : "/admin/try-out";
@@ -44,6 +45,13 @@ function AssessmentWorkspace({ kind, navigation }: { kind: AdminAssessmentKind; 
   const load = useCallback((signal: AbortSignal) => mini ? Promise.resolve([]) : loadAdminTryOuts(signal).then(data => { if (!signal.aborted) setRows(data); return data; }), [mini, setRows, loadAdminTryOuts]);
   const request = useLearningRequest(load, `admin-${kind}`);
   const rows = savedRows ?? request.data ?? [];
+  const [collectionId, setCollectionId] = useState<number | null>();
+  const [savedCollections, setCollections] = useState<TryOutCollection[]>();
+  const loadCollections = useCallback((signal: AbortSignal) => kind === "tryout" ? loadTryOutCollections(signal) : Promise.resolve([]), [kind]);
+  const collectionsRequest = useLearningRequest(loadCollections, `admin-${kind}-collections`);
+  const collections = savedCollections ?? collectionsRequest.data;
+  const collectionName = collectionId === null ? "Try Out Lainnya" : `Try Out ${collections?.find(item => item.id === collectionId)?.year ?? ""}`;
+  const packageRows = collectionMode ? rows.filter(row => (row.collectionId ?? null) === collectionId) : rows;
   const [draft, setDraft] = useState<AdminAssessment | null>(null);
   const [questionDraft, setQuestionDraft] = useState<AdminAssessmentQuestion | null>(null);
   const [view, setView] = useState<string | null>(null);
@@ -83,7 +91,7 @@ function AssessmentWorkspace({ kind, navigation }: { kind: AdminAssessmentKind; 
   const closeView = useCallback(() => setView(null), [setView]);
   const closeDelete = useCallback(() => setDeleting(null), [setDeleting]);
   const query = search.trim().toLowerCase();
-  const visible = rows.filter((row) => (!context || row.context === context) && (!questionTarget || row.id === questionTarget) && (!chapter || row.chapter === chapter) && (!status || row.status === status) && [row.title, row.context, row.chapter, row.session, row.part, ...row.questions.map((question) => question?.prompt ?? "")].some((value) => (value ?? "").toLowerCase().includes(query))).sort((a, b) => Number(a.order) - Number(b.order) || a.id.localeCompare(b.id));
+  const visible = packageRows.filter((row) => (!context || row.context === context) && (!questionTarget || row.id === questionTarget) && (!chapter || row.chapter === chapter) && (!status || row.status === status) && [row.title, row.context, row.chapter, row.session, row.part, ...row.questions.map((question) => question?.prompt ?? "")].some((value) => (value ?? "").toLowerCase().includes(query))).sort((a, b) => Number(a.order) - Number(b.order) || a.id.localeCompare(b.id));
   const viewItem = rows.find((row) => row.id === view);
   const timingTotals = draft?.kind === "tryout" ? tryOutTimingTotals(draft) : null;
   function edit(item: AdminAssessment) {
@@ -98,10 +106,14 @@ function AssessmentWorkspace({ kind, navigation }: { kind: AdminAssessmentKind; 
     if (issue) { reportError(`${title} / ${next.title || "tanpa judul"}:\n${issue}`); return; }
     if (!beginWrite("save", next.id)) return;
     try {
-      const saved = await saveAdminTryOut(next, rows.find(row => row.id === next.id));
+      const { id, rows: saved } = await saveAdminTryOut(next, rows.find(row => row.id === next.id));
+      const item = saved.find(row => row.id === id);
       setRows(saved);
-      if (!packageForm) { setDraft(copyAssessment(saved.find(row => row.id === next.id) ?? saved.find(row => row.title === next.title && row.context === next.context)!)); setQuestionDirty(false); }
-      else { const created = saved.find(row => row.id === next.id) ?? saved.find(row => row.title === next.title && row.context === next.context); if (created) { if (rows.some(row => row.id === next.id)) closeEditor(); else { setDraft(copyAssessment(created)); setPackageForm(false); } } }
+      if (item) {
+        if (collectionMode) { setCollectionId(item.collectionId ?? null); setQuestionTarget(""); }
+        if (!packageForm || id !== next.id) { setDraft(copyAssessment(item)); setQuestionDirty(false); setPackageForm(false); }
+        else closeEditor();
+      }
       setMessage(`${title} berhasil disimpan.`);
       if (kind === "tryout") setSaveSuccess(true);
     }
@@ -159,33 +171,43 @@ function AssessmentWorkspace({ kind, navigation }: { kind: AdminAssessmentKind; 
   }
   function openBank() {
     if (draft && !packageForm) { setTab("Bank Soal"); return; }
-    const item = rows.find(row => row.id === questionTarget) ?? rows.find(row => !context || row.context === context);
+    const item = packageRows.find(row => row.id === questionTarget) ?? packageRows.find(row => !context || row.context === context);
     if (item) manageQuestions(item); else setTab("Bank Soal");
   }
   const questionBuilder = draft && !packageForm ? <AdminTryoutQuestionBuilder onUploadBusyChange={uploadBusy} bulkAction={<button className="button" type="button" disabled={busy || uploading || packageDirty || questionDirty} title={packageDirty || questionDirty ? "Simpan perubahan terlebih dahulu" : undefined} onClick={() => void publishQuestions(draft)}><FiUpload aria-hidden="true" />Publish Semua Soal</button>} navigation={<AdminTabs tabs={[`Daftar ${title}`, "Bank Soal"]} active="Bank Soal" onChange={value => { if (value !== "Bank Soal") requestClose(); }} label={`Tampilan ${title}`} />} saveStatus={packageDirty || questionDirty ? "Perubahan belum disimpan" : message || "Semua perubahan tersimpan"} draft={draft} initialQuestion={questionDraft} onDirtyChange={setQuestionDirty} busy={busy} error={error} onChange={setDraft} onSave={persist} onClose={requestClose} onDelete={async question => { if (/^\d+$/.test(question.id)) { if (!beginWrite("delete", question.id)) return; try { setRows(await deleteAdminTryOut(draft.id, question)); } catch (cause) { reportError(`Hapus soal: ${adminTryOutError(cause, draft)}`); return; } finally { endWrite(); } } setDraft({ ...draft, questions: draft.questions.filter(item => item.id !== question.id) }); }} /> : null;
-  if (kind === "tryout" && results) return <AdminShell current={currentPath}><main className={`admin-public-prototype ${tryoutStyles.workspace}`}><AdminTryoutResults key={results.id} id={results.id} title={results.title} level={results.context} packages={rows} onPackageChange={id => setResults(rows.find(row => row.id === id) ?? null)} onClose={() => setResults(null)} /></main></AdminShell>;
-  if (questionBuilder) return <AdminShell current={currentPath} hideTopbar><main className={`${tryoutStyles.workspace} ${tryoutStyles.studio}`}>
+  const backToCollections = () => { closeEditor(); setCollectionId(undefined); setQuestionTarget(""); setResults(null); };
+  const collectionRoot = [{ label: "Admin", href: "/admin" }, { label: "Bank Soal", onSelect: backToCollections, guard: true }, { label: "Koleksi Try Out", onSelect: backToCollections, guard: true }];
+  const collectionTrail = [...collectionRoot, { label: collectionName, onSelect: requestClose }];
+  if (collectionMode && collectionId === undefined) return <AdminShell current="/admin/bank-soal" breadcrumbs={[collectionRoot[0], { label: "Bank Soal", href: "/admin/bank-soal" }, { label: "Koleksi Try Out" }]}><main className={`admin-page ${tryoutStyles.workspace}`}>{navigation}
+    {collectionsRequest.error && <p role="alert">{collectionsRequest.error} <button type="button" onClick={collectionsRequest.retry}>Coba Lagi</button></p>}
+    {request.error && !savedRows && <p role="alert">{request.error} <button type="button" onClick={request.retry}>Coba Lagi</button></p>}
+    {collections && (request.data || savedRows) ? <AdminTryOutCollections collections={collections} packages={rows} onChange={setCollections} onOpen={setCollectionId} /> : !collectionsRequest.error && !request.error && <p role="status">Memuat koleksi…</p>}
+  </main></AdminShell>;
+  if (kind === "tryout" && results) return <AdminShell current={currentPath} breadcrumbs={collectionMode ? [...collectionRoot, { label: collectionName, onSelect: () => setResults(null) }, { label: `Hasil ${results.title}` }] : [{ label: "Admin", href: "/admin" }, { label: "Try Out", onSelect: () => setResults(null) }, { label: `Hasil ${results.title}` }]}><main className={`admin-public-prototype ${tryoutStyles.workspace}`}><AdminTryoutResults key={results.id} id={results.id} title={results.title} level={results.context} packages={rows} onPackageChange={id => { const item = rows.find(row => row.id === id); if (item && collectionMode) { setCollectionId(item.collectionId ?? null); setQuestionTarget(""); } setResults(item ?? null); }} onClose={() => setResults(null)} /></main></AdminShell>;
+  if (questionBuilder) return <AdminShell current={collectionMode ? "/admin/bank-soal" : currentPath} breadcrumbs={[...(collectionMode ? collectionTrail : [{ label: "Admin", href: "/admin" }, { label: `Daftar ${title}`, onSelect: requestClose }]), { label: draft?.title || "Kelola Soal" }]}><main className={`${tryoutStyles.workspace} ${tryoutStyles.studio}`}>
     <StudioNavigationGuard dirty={packageDirty || questionDirty} saving={busy || uploading} discard={closeEditor} />
     {questionBuilder}
     {successDialog}
     <AdminErrorDialog error={popup} close={() => { setPopup(null); setError(""); }} />
     <AdminDialog open={confirmClose} title="Tutup builder?" close={() => setConfirmClose(false)} actions={<><button type="button" className="button" onClick={() => setConfirmClose(false)}>Lanjut Mengedit</button><button type="button" className="button button-primary" onClick={() => { setConfirmClose(false); closeEditor(); }}>Buang Perubahan dan Tutup</button></>}><p>Perubahan belum disimpan ke backend.</p></AdminDialog>
   </main></AdminShell>;
-  return <AdminShell current={mini ? "/admin/mini-checkpoint" : currentPath}><main className={`admin-public-prototype admin-assessment-prototype ${tryoutStyles.workspace}`}>{navigation}
+  return <AdminShell current={collectionMode ? "/admin/bank-soal" : mini ? "/admin/mini-checkpoint" : currentPath} breadcrumbs={collectionMode ? collectionTrail : undefined}><main className={`admin-public-prototype admin-assessment-prototype ${tryoutStyles.workspace}`}>{!collectionMode && navigation}
+    {collectionMode && draft && <StudioNavigationGuard dirty={packageDirty || questionDirty} saving={busy || uploading} discard={closeEditor} />}
     {successDialog}
     <AdminErrorDialog error={popup} close={() => { setPopup(null); setError(""); }} />
-    <AdminPageHeader title={title} description="Kelola simulasi ujian dan bank soal HiruAcademy." actions={<button className="button button-primary" type="button" disabled={!request.data && !savedRows} onClick={() => edit({ id: crypto.randomUUID(), kind, title: "", context: context || contexts[0] || "", chapter: mini ? chapter : "", session: mini ? "1" : "", part: mini ? "1" : "", duration: "", maxScore: mini ? "100" : "180", passingScore: "", order: String(rows.reduce((max, row) => Math.max(max, Number(row.order)), 0) + 1), status: "Draft", questions: [] })}>+ Buat {title}</button>} />
+    <AdminPageHeader title={collectionMode ? collectionName : title} description="Kelola simulasi ujian dan bank soal HiruAcademy." actions={<button className="button button-primary" type="button" disabled={!request.data && !savedRows} onClick={() => edit({ id: crypto.randomUUID(), kind, title: "", context: context || contexts[0] || "", chapter: mini ? chapter : "", session: mini ? "1" : "", part: mini ? "1" : "", duration: "", maxScore: mini ? "100" : "180", passingScore: "", order: String((kind === "tryout" ? rows.filter(row => (row.collectionId ?? null) === (collectionId ?? null)) : rows).reduce((max, row) => Math.max(max, Number(row.order)), 0) + 1), ...(kind === "tryout" ? { collectionId: collectionId ?? null } : {}), status: "Draft", questions: [] })}>+ Buat {title}</button>} />
     {mini && <p role="status">OPEN: konfigurasi sesi, part, timer Mini belum tersedia di backend.</p>}{request.error && <p role="alert">Data {title} gagal dimuat. {request.error} <button type="button" onClick={request.retry}>Coba Lagi</button></p>}<p role="status">{message}</p>
     <AdminTabs tabs={[`Daftar ${title}`, "Bank Soal"]} active={tab} onChange={value => { if (value === "Bank Soal") openBank(); else if (draft && !packageForm && (packageDirty || questionDirty)) requestClose(); else { closeEditor(); setTab(value); } }} label={`Tampilan ${title}`} />
     {catalog.error && <p role="alert">{catalog.error} <button type="button" onClick={catalog.reload}>Coba Lagi</button></p>}
     <AdminSection><div className={tryoutStyles.toolbar}>
       <div className={tryoutStyles.filters}>
         <label className="admin-field">Program<select aria-label="Program" value={context} disabled={tab === "Bank Soal" && Boolean(draft)} onChange={event => { setContext(event.target.value); setChapter(""); setQuestionTarget(""); }}><option value="">Semua Program</option>{contexts.map(value => <option key={value} value={value}>{programName(value)}</option>)}</select></label>
-        <label className="admin-field">{title} tujuan<select aria-label={`${title} tujuan`} ref={targetSelect} value={questionTarget} disabled={tab === "Bank Soal" && (packageDirty || questionDirty)} onChange={event => { setQuestionTarget(event.target.value); if (tab === "Bank Soal") { const item = rows.find(row => row.id === event.target.value); if (item) manageQuestions(item); else closeEditor(); } }}><option value="">Pilih {title}</option>{rows.filter(row => !context || row.context === context).map(row => <option key={row.id} value={row.id}>{programName(row.context)} / {row.title}</option>)}</select></label>
+        <label className="admin-field">{title} tujuan<select aria-label={`${title} tujuan`} ref={targetSelect} value={questionTarget} disabled={tab === "Bank Soal" && (packageDirty || questionDirty)} onChange={event => { setQuestionTarget(event.target.value); if (tab === "Bank Soal") { const item = rows.find(row => row.id === event.target.value); if (item) manageQuestions(item); else closeEditor(); } }}><option value="">Pilih {title}</option>{packageRows.filter(row => !context || row.context === context).map(row => <option key={row.id} value={row.id}>{programName(row.context)} / {row.title}</option>)}</select></label>
         <label className="admin-field">Status<select aria-label="Status" value={status} onChange={event => setStatus(event.target.value)}><option value="">Semua</option><option>Draft</option><option>Published</option></select></label>
         <label className="admin-field">Cari judul<input type="search" aria-label={`Cari ${title}`} placeholder="Cari judul..." value={search} onChange={event => setSearch(event.target.value)} /></label>
       </div>
     </div>{tab === "Bank Soal" ? <>{draft && !packageForm && <h2>{draft.title} / {programName(draft.context)}</h2>}<p>Pilih {title} untuk mengelola soal.</p></> : <AdminDataTable loading={request.loading && !request.data && !savedRows} caption={`Daftar ${title}`} empty={request.error ? "Data gagal dimuat. Gunakan Coba Lagi." : `Belum ada ${title} sesuai filter.`} rows={visible} rowKey={(row) => row.id} columns={[
+      ...(collectionMode ? [{ key: "order", header: "Urutan", cell: (row: AdminAssessment) => row.order }] : []),
       { key: "title", header: "Judul", cell: (row) => row.title },
       { key: "context", header: "Program", cell: (row) => `${programName(row.context)}${mini ? ` • ${row.chapter} • Sesi ${row.session} • Part ${row.part}` : ""}` },
       { key: "questions", header: "Jumlah Soal", cell: (row) => `${row.questions.length} soal • ${row.questions.filter(question => question.status === "Draft").length} Draft • ${row.questions.filter(question => question.status === "Published").length} Published` },
@@ -214,6 +236,10 @@ function AssessmentWorkspace({ kind, navigation }: { kind: AdminAssessmentKind; 
         <label className="admin-field">Skor maksimal<input placeholder={mini ? "Contoh: 100" : "Contoh: 180"} type="number" min="1" step="1" value={draft.maxScore} onChange={(event) => setDraft({ ...draft, maxScore: event.target.value })} /></label>
         <label className="admin-field">{mini ? "Nilai minimum lulus" : "Nilai minimum lulus keseluruhan"}<input placeholder="Contoh: 0" type="number" min="0" max={draft.maxScore} step={mini ? "any" : "1"} value={draft.passingScore} onChange={(event) => setDraft({ ...draft, passingScore: event.target.value })} /></label>
         {!mini && <fieldset className={tryoutStyles.sectionPassingFields}><legend>Nilai minimum lulus per bagian</legend>{assessmentSessions.map((session, index) => <label className="admin-field" key={session}>{assessmentSections(draft)[index]}<input type="number" min="0" step="1" placeholder="Masukkan nilai minimum lulus" value={draft.sessionPassingScores?.[session] ?? ""} onChange={event => setDraft({ ...draft, sessionPassingScores: { ...draft.sessionPassingScores, [session]: event.target.value === "" ? Number.NaN : Number(event.target.value) } })} /></label>)}<p>Isi nilai minimum untuk setiap bagian, atau kosongkan seluruhnya untuk memakai ketentuan penilaian bawaan.</p></fieldset>}
+        {kind === "tryout" && <label className="admin-field">Tahun/Koleksi<select value={draft.collectionId ?? ""} disabled={!collections} onChange={event => {
+          const next = event.target.value === "" ? null : Number(event.target.value);
+          setDraft({ ...draft, collectionId: next, order: String(rows.filter(row => row.id !== draft.id && (row.collectionId ?? null) === next).length + 1) });
+        }}><option value="">Try Out Lainnya</option>{collections?.map(item => <option key={item.id} value={item.id}>Try Out {item.year}</option>)}</select></label>}
         <label className="admin-field">Urutan<input placeholder="Contoh: 1" type="number" min="1" step="1" value={draft.order} onChange={(event) => setDraft({ ...draft, order: event.target.value })} /></label>
         <label className="admin-field">Status<select value={draft.status} disabled={!mini && !rows.some(row => row.id === draft.id)} onChange={(event) => setDraft({ ...draft, status: event.target.value as AdminAssessment["status"] })}><option>Draft</option>{(mini || rows.some(row => row.id === draft.id)) && <option>Published</option>}</select></label>
         {!mini && !rows.some(row => row.id === draft.id) && <p>Paket baru disimpan sebagai Draft. Lengkapi soal dan poin di Builder, lalu Publish melalui menu tindakan setelah seluruh ketentuan terpenuhi.</p>}
@@ -230,6 +256,6 @@ function AssessmentWorkspace({ kind, navigation }: { kind: AdminAssessmentKind; 
 }
 
 export function AdminMiniCheckpointPrototype() { return <AdminQuestionWorkspace kind="Mini Checkpoint" />; }
-export function AdminTryoutPrototype({ navigation }: { navigation?: ReactNode } = {}) { return <AssessmentWorkspace kind="tryout" navigation={navigation} />; }
+export function AdminTryoutPrototype({ navigation, collectionMode }: { navigation?: ReactNode; collectionMode?: boolean } = {}) { return <AssessmentWorkspace kind="tryout" navigation={navigation} collectionMode={collectionMode} />; }
 
 export function AdminCheckpointPrototype() { return <AssessmentWorkspace kind="checkpoint" />; }

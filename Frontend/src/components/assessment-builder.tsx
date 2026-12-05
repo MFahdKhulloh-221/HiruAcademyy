@@ -10,7 +10,7 @@ const tabs = ["Audio", "Reading", "Mini Checkpoint", "Checkpoint", "Try Out"] as
 export function AssessmentHub() {
   const [active, setActive] = useState<string>("Try Out");
   const navigation = <AdminTabs tabs={tabs} active={active} onChange={setActive} label="Bank Soal" />;
-  return active === "Try Out" ? <AdminTryoutPrototype navigation={navigation} /> : <AdminQuestionWorkspace kind={active as "Audio" | "Reading" | "Mini Checkpoint" | "Checkpoint"} navigation={navigation} />;
+  return active === "Try Out" ? <AdminTryoutPrototype navigation={navigation} collectionMode /> : <AdminQuestionWorkspace kind={active as "Audio" | "Reading" | "Mini Checkpoint" | "Checkpoint"} navigation={navigation} />;
 }
 export function AssessmentTypeSelector() {
   const type = useSearchParams().get("type");

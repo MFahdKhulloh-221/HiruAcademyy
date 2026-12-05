@@ -4,8 +4,10 @@ namespace App\Services;
 
 use App\Models\Program;
 use App\Models\TryOut;
-use App\Models\TryOutQuestion;
+use App\Models\TryOutCollection;
 use App\Models\TryOutPassage;
+use App\Models\TryOutQuestion;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -71,6 +73,10 @@ class TryOutService
     public function save(array $input, ?Model $tryOut = null): Model
     {
         return DB::transaction(function () use ($input, $tryOut) {
+            $collections = $this->supportsTryOutContent();
+            if ($collections) {
+                $this->lockCatalogOrder();
+            }
             $model = $tryOut ? $this->assessmentModel::whereKey($tryOut->id)->lockForUpdate()->firstOrFail() : new $this->assessmentModel;
             $required = $model->exists ? 'sometimes' : 'required';
             $data = $this->validateInput($input, [
@@ -88,9 +94,11 @@ class TryOutService
                         $fail('Duration must be a positive integer.');
                     }
                 }],
-            ] + ($this->supportsTryOutContent() ? $this->timingRules(false) : []));
-            $resequence = array_key_exists('sort_order', $input) || ! $model->exists;
-            $targetOrder = array_key_exists('sort_order', $data) ? (int) $data['sort_order'] : (int) ($model->sort_order ?? 1);
+            ] + ($collections ? $this->timingRules(false) + ['collection_id' => ['sometimes', 'nullable', 'integer', 'exists:try_out_collections,id']] : []));
+            $previousCollection = $collections ? $model->collection_id : null;
+            $created = ! $model->exists;
+            $resequence = array_key_exists('sort_order', $data) || $created;
+            $targetOrder = isset($data['sort_order']) ? (int) $data['sort_order'] : ($collections ? PHP_INT_MAX : (int) ($model->sort_order ?? 1));
             if (isset($data['session_duration_minutes'])) {
                 $data['session_duration_minutes'] = self::normalizeTiming($data['session_duration_minutes']);
             }
@@ -105,7 +113,15 @@ class TryOutService
             }
             $this->program($model->program_id);
             $model->save();
-            if ($resequence) {
+            if ($collections) {
+                $moved = ! $created && $previousCollection !== $model->collection_id;
+                if ($moved) {
+                    $this->orderCatalog(TryOut::where('collection_id', $previousCollection));
+                }
+                if ($resequence || $moved) {
+                    $this->orderCatalog(TryOut::where('collection_id', $model->collection_id), $model->id, $targetOrder);
+                }
+            } elseif ($resequence) {
                 $this->resequenceOrders($model, $targetOrder);
             }
             if ($model->status === 'published') {
@@ -419,6 +435,10 @@ class TryOutService
     public function delete(Model $tryOut, ?Model $question = null): void
     {
         DB::transaction(function () use ($tryOut, $question) {
+            $reorder = ! $question && $this->supportsTryOutContent();
+            if ($reorder) {
+                $this->lockCatalogOrder();
+            }
             $parent = $this->assessmentModel::whereKey($tryOut->id)->lockForUpdate()->firstOrFail();
             if ($question) {
                 $parent->questions()->whereKey($question->id)->firstOrFail()->delete();
@@ -430,7 +450,46 @@ class TryOutService
                     throw ValidationException::withMessages(['try_out' => 'Assessment with attempts cannot be deleted.']);
                 }
                 $parent->delete();
+                if ($reorder) {
+                    $this->orderCatalog(TryOut::where('collection_id', $parent->collection_id));
+                }
             }
+        }, 3);
+    }
+
+    private function lockCatalogOrder(): void
+    {
+        DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', ['try-out-catalog-order']);
+    }
+
+    private function orderCatalog(Builder $group, ?int $id = null, int $position = PHP_INT_MAX): void
+    {
+        $rows = (clone $group)->orderBy('sort_order')->orderBy('id')->pluck('sort_order', 'id')->all();
+        $ids = array_values(array_filter(array_keys($rows), fn ($key) => $key !== $id));
+        if ($id !== null) {
+            array_splice($ids, min(count($ids), $position - 1), 0, [$id]);
+        }
+        foreach ($ids as $index => $key) {
+            if ($rows[$key] !== $index + 1) {
+                (clone $group)->whereKey($key)->update(['sort_order' => $index + 1]);
+            }
+        }
+    }
+
+    public function saveCollection(array $input, ?TryOutCollection $collection = null): void
+    {
+        DB::transaction(function () use ($input, $collection) {
+            $this->lockCatalogOrder();
+            $model = $collection ? TryOutCollection::findOrFail($collection->id) : new TryOutCollection;
+            $data = $this->validateInput($input, [
+                'year' => [$model->exists ? 'sometimes' : 'required', 'required', 'integer', 'between:1000,9999', Rule::unique('try_out_collections')->ignore($model->id)],
+                'sort_order' => ['sometimes', 'required', 'integer', 'min:1', 'max:2147483647'],
+            ]);
+            $position = (int) ($data['sort_order'] ?? $model->sort_order ?? PHP_INT_MAX);
+            $model->fill($data);
+            $model->sort_order ??= 1;
+            $model->save();
+            $this->orderCatalog(TryOutCollection::query(), $model->id, $position);
         }, 3);
     }
 
@@ -459,7 +518,7 @@ class TryOutService
 
     public function payload(Model $tryOut): array
     {
-        return ['access_type' => $tryOut->access_type ?? 'membership', 'id' => $tryOut->id, 'program_id' => $tryOut->program_id, 'level' => strtoupper($tryOut->program->code), 'title' => $tryOut->title, 'status' => $tryOut->status, 'max_score' => $tryOut->max_score, 'sort_order' => $tryOut->sort_order, 'session_passing_scores' => $tryOut->session_passing_scores, 'section_passing_score' => $tryOut->session_passing_scores === null ? 19 : null, 'section_passing_score_basis' => $tryOut->session_passing_scores === null ? 'correct_answers' : 'points', 'total_passing_score' => $tryOut->total_passing_score, 'duration_minutes' => $tryOut->duration_minutes, 'question_count' => $tryOut->questions()->count(), 'published_question_count' => $tryOut->questions()->where('status', 'published')->count(), 'sessions' => self::SESSIONS] + ($this->supportsTryOutContent() ? ['timing_mode' => 'per_session', 'timing_sessions' => self::TIMING_SESSIONS, 'session_duration_minutes' => $tryOut->session_duration_minutes, 'break_duration_minutes' => $tryOut->break_duration_minutes] : []);
+        return ['access_type' => $tryOut->access_type ?? 'membership', 'id' => $tryOut->id, 'program_id' => $tryOut->program_id, 'level' => strtoupper($tryOut->program->code), 'title' => $tryOut->title, 'status' => $tryOut->status, 'max_score' => $tryOut->max_score, 'sort_order' => $tryOut->sort_order, 'session_passing_scores' => $tryOut->session_passing_scores, 'section_passing_score' => $tryOut->session_passing_scores === null ? 19 : null, 'section_passing_score_basis' => $tryOut->session_passing_scores === null ? 'correct_answers' : 'points', 'total_passing_score' => $tryOut->total_passing_score, 'duration_minutes' => $tryOut->duration_minutes, 'question_count' => $tryOut->questions()->count(), 'published_question_count' => $tryOut->questions()->where('status', 'published')->count(), 'sessions' => self::SESSIONS] + ($this->supportsTryOutContent() ? ['collection_id' => $tryOut->collection_id, 'collection' => $tryOut->collection?->only(['id', 'year', 'sort_order']), 'timing_mode' => 'per_session', 'timing_sessions' => self::TIMING_SESSIONS, 'session_duration_minutes' => $tryOut->session_duration_minutes, 'break_duration_minutes' => $tryOut->break_duration_minutes] : []);
     }
 
     public function studioRevision(Model $tryOut): string
@@ -505,6 +564,9 @@ class TryOutService
         ));
 
         return app(MediaService::class)->locked(function () use ($tryOut, $data) {
+            if ($this->supportsTryOutContent()) {
+                $this->lockCatalogOrder();
+            }
             $parent = $this->assessmentModel::whereKey($tryOut->id)->lockForUpdate()->firstOrFail();
             abort_unless(hash_equals($this->studioRevision($parent), $data['revision']), 409, 'Try Out berubah. Muat ulang sebelum menyimpan; perubahan lokal belum disimpan.');
             $status = $data['settings']['status'] ?? $parent->status;

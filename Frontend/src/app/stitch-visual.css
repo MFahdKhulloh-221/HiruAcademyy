@@ -5757,6 +5757,14 @@ video { height: auto; }
 .tryout-page-header p:last-child { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
 .tryout-level-select, .tryout-status-select { display: grid; gap: 8px; color: var(--muted); font-size: 11px; font-weight: 800; }
 .tryout-level-select { width: 220px; }
+.level-grid.tryout-collection-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tryout-collection-card .level-code { background: var(--navy); color: #fff; }
+.tryout-collection-card > .button-primary { background: var(--orange); color: #5a2a00; min-height: 44px; gap: 8px; }
+.tryout-collection-levels { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0 0 16px; }
+.tryout-collection-order { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.tryout-collection-order :is(button, select) { min-width: 44px; min-height: 44px; }
+@media (max-width: 1023px) { .level-grid.tryout-collection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 639px) { .level-grid.tryout-collection-grid { grid-template-columns: minmax(0, 1fr); } }
 .tryout-status-select { width: 190px; }
 .tryout-level-select select, .tryout-status-select select { width: 100%; min-height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); font: inherit; font-size: 12px; font-weight: 700; }
 .tryout-catalog { display: grid; gap: 16px; }

@@ -49,7 +49,7 @@ const tryOutJapaneseFont = Noto_Sans_JP({
   fallback: ["Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "sans-serif"],
 });
 
-export function BackendAssessmentRunner({ path, domain = "learning", title, startBody = {}, className = "learning-question-page", onComplete, onBack, scope, autoStart = false, startActions, readingContext, resultContext, resultOnly = false, miniContext }: { miniContext?: { level: string; chapter: number; chapterTitle: string; ready: boolean; questionCount: number; durationMinutes: number | null; passingScore: number | null; href: string }; resultOnly?: boolean; resultContext?: { level: string; bestScore: number | null }; readingContext?: { label: string; href: string }; startActions?: (busy: boolean) => ReactNode; onBack?: () => void; autoStart?: boolean; scope?: string; path: string; domain?: AttemptDomain; title: string; startBody?: object; className?: string; onComplete?: () => void }) {
+export function BackendAssessmentRunner({ path, domain = "learning", title, startBody = {}, className = "learning-question-page", onComplete, onResultViewChange, onBack, scope, autoStart = false, startActions, readingContext, resultContext, resultOnly = false, miniContext }: { miniContext?: { level: string; chapter: number; chapterTitle: string; ready: boolean; questionCount: number; durationMinutes: number | null; passingScore: number | null; href: string }; resultOnly?: boolean; resultContext?: { level: string; bestScore: number | null }; readingContext?: { label: string; href: string }; startActions?: (busy: boolean) => ReactNode; onBack?: () => void; autoStart?: boolean; scope?: string; path: string; domain?: AttemptDomain; title: string; startBody?: object; className?: string; onComplete?: () => void; onResultViewChange?: (visible: boolean) => void }) {
 
   const [reviewing, setReviewing] = useState(false);
   const [miniEntered, setMiniEntered] = useState(false);
@@ -342,6 +342,8 @@ export function BackendAssessmentRunner({ path, domain = "learning", title, star
   }
 
   const result = attempt?.result;
+  const showingResult = attempt?.status === "completed" && Boolean(result);
+  useEffect(() => { onResultViewChange?.(showingResult); }, [onResultViewChange, showingResult]);
 
   useEffect(() => {
     if (domain !== "learning" || !result || attempt?.status !== "completed" || flow.busy || reviewing) return;
@@ -444,7 +446,8 @@ export function BackendAssessmentRunner({ path, domain = "learning", title, star
 
   }, [remaining, phaseRemaining, now, flow, attempt?.status, attempt?.id, scope, domain, tryoutExperience, perSession, lockedReview, expiryKey]);
 
-  const tryOutTimer = tryoutExperience && !onBreak && remaining !== null ? <div className="checkpoint-timer" role="timer"><span>TIMER</span>{tryoutExperience && <FiClock aria-hidden="true" />}<strong>{tryoutExperience ? `${String(Math.floor(remaining / 3600)).padStart(2, "0")}:` : ""}{String(tryoutExperience ? Math.floor(remaining / 60) % 60 : Math.floor(remaining / 60)).padStart(2, "0")}:{String(remaining % 60).padStart(2, "0")}</strong><small>{sessionLocked ? "Sisa waktu sesi" : "Sisa waktu ujian"}</small></div> : null;
+  const countdown = tryoutExperience && !onBreak && remaining !== null ? `${String(Math.floor(remaining / 3600)).padStart(2, "0")}:${String(Math.floor(remaining / 60) % 60).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}` : null;
+  const tryOutTimer = countdown !== null ? <div className="checkpoint-timer" role="timer"><span>TIMER</span><FiClock aria-hidden="true" /><strong>{countdown}</strong><small>{sessionLocked ? "Sisa waktu sesi" : "Sisa waktu ujian"}</small></div> : null;
 
   if (flow.loadingAttempt) return <section className={className}><LoadingSkeleton variant="assessment" label="Memuat…" /></section>;
 
@@ -581,9 +584,9 @@ export function BackendAssessmentRunner({ path, domain = "learning", title, star
 
     const unanswered = questions.length - answered;
 
-    return <section className="tryout-answer-check" aria-busy={Boolean(confirming)}>
+    return <section className={`tryout-answer-check${miniContext ? " mini-answer-check" : ""}`} aria-busy={Boolean(confirming)}>
 
-      <header className="tryout-check-header"><p className="tryout-check-eyebrow">PEMERIKSAAN AKHIR</p><h1 ref={checkHeading} tabIndex={-1}>Periksa Jawaban</h1><p>{title}</p>{lockedReview ? <div className="tryout-expired-notice" role="status"><h2>Waktu Try Out telah habis</h2><p>Seluruh jawabanmu sudah tersimpan. Kamu dapat memeriksa jawaban sebelum melihat hasil Try Out.</p></div> : <p>Periksa kelengkapan jawabanmu. Pilih nomor soal untuk kembali mengedit sebelum menyelesaikan kuis.</p>}<dl className="tryout-check-summary"><div><dt>Total soal</dt><dd>{questions.length}</dd></div><div><dt>Terjawab</dt><dd>{answered}</dd></div><div><dt>Belum dijawab</dt><dd>{unanswered}</dd></div></dl></header>
+      <header className="tryout-check-header"><div className="tryout-check-heading"><div><p className="tryout-check-eyebrow">{miniContext ? title : "PEMERIKSAAN AKHIR"}</p><h1 ref={checkHeading} tabIndex={-1}>Periksa Jawaban</h1></div>{miniContext && !lockedReview && countdown !== null && <div className="mini-answer-check-timer" role="timer" aria-label="Sisa waktu"><FiClock aria-hidden="true" /><div><span>Sisa waktu</span><strong>{countdown}</strong></div></div>}</div>{!miniContext && <p>{title}</p>}{lockedReview ? <div className="tryout-expired-notice" role="status"><h2>Waktu Try Out telah habis</h2><p>Seluruh jawabanmu sudah tersimpan. Kamu dapat memeriksa jawaban sebelum melihat hasil Try Out.</p></div> : <p>Periksa kelengkapan jawabanmu. Pilih nomor soal untuk kembali mengedit sebelum menyelesaikan kuis.</p>}<dl className="tryout-check-summary"><div><dt>Total soal</dt><dd>{questions.length}</dd></div><div><dt>Terjawab</dt><dd>{answered}</dd></div><div><dt>Belum dijawab</dt><dd>{unanswered}</dd></div></dl></header>
 
       <dialog ref={finishDialog} className="tryout-finish-dialog" aria-labelledby="tryout-finish-title" aria-describedby="tryout-finish-description" onCancel={event => { event.preventDefault(); decideFinish(false); }}>
 
@@ -595,7 +598,7 @@ export function BackendAssessmentRunner({ path, domain = "learning", title, star
 
       </dialog>
 
-      {!lockedReview && tryOutTimer}
+      {!miniContext && !lockedReview && tryOutTimer}
 
       {flow.error && <p role="alert">{flow.error}{!lockedReview && remaining === 0 && <button type="button" disabled={flow.busy} onClick={() => void (miniContext ? flow.submit() : flow.expire())}>Coba Lagi</button>}</p>}
 

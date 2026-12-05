@@ -10,6 +10,40 @@
   box-sizing: border-box;
 }
 
+.topbar > :global(.student-breadcrumb) {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: visible;
+}
+
+.topbar > :global(.student-breadcrumb) ol {
+  flex-wrap: wrap;
+  gap: 0 8px;
+  min-width: 0;
+  padding: 0;
+  font-size: 12px;
+  white-space: normal;
+}
+
+.topbar > :global(.student-breadcrumb) li { gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.topbar > :global(.student-breadcrumb) [aria-current="page"] { color: var(--navy); font-weight: 700; }
+.topbar > :global(.student-breadcrumb) :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--orange-dark);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.topbar > :global(.student-breadcrumb) button:disabled { opacity: .6; cursor: default; }
+.topbar > :global(.student-breadcrumb) :is(a, button):focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; }
+
 .topbar > a {
   display: inline-flex;
   align-items: center;

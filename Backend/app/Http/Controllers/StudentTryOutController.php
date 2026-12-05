@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\TryOut;
 use App\Models\TryOutAttempt;
+use App\Models\TryOutCollection;
 use App\Services\ChapterAccessPolicy;
 use App\Services\TryOutAttemptService;
 use App\Services\TryOutService;
@@ -16,7 +17,8 @@ class StudentTryOutController extends Controller
         abort_unless($request->user()?->role === 'student' && $request->user()?->account_status === 'active', 403);
         $items = TryOut::where('status', 'published')
             ->whereHas('program', fn ($query) => $access->scopePrograms($query, $request->user())->where('family', 'jlpt')->whereIn('code', ['n5', 'n4', 'n3', 'n2', 'n1']))
-            ->with('program')
+            ->with(['program', 'collection'])
+            ->orderBy(TryOutCollection::select('sort_order')->whereColumn('try_out_collections.id', 'try_outs.collection_id'))
             ->orderBy('sort_order')->orderBy('id')->get()
             ->values();
 

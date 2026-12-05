@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\TryOut;
+use App\Models\TryOutCollection;
 use App\Models\TryOutQuestion;
 use App\Services\TryOutService;
 use Illuminate\Http\Request;
@@ -14,11 +15,41 @@ class AdminTryOutController extends Controller
         abort_unless($request->user()?->role === 'admin' && $request->user()?->account_status === 'active', 403);
     }
 
+    public function collections(Request $request)
+    {
+        $this->authorizeAdmin($request);
+
+        return $this->collectionsResponse();
+    }
+
+    private function collectionsResponse(int $status = 200)
+    {
+        return response()->json(['data' => TryOutCollection::orderBy('sort_order')->orderBy('id')->get(['id', 'year', 'sort_order'])], $status);
+    }
+
+    public function storeCollection(Request $request, TryOutService $content)
+    {
+        $this->authorizeAdmin($request);
+
+        $content->saveCollection($request->all());
+
+        return $this->collectionsResponse(201);
+    }
+
+    public function updateCollection(Request $request, TryOutCollection $collection, TryOutService $content)
+    {
+        $this->authorizeAdmin($request);
+
+        $content->saveCollection($request->all(), $collection);
+
+        return $this->collectionsResponse();
+    }
+
     public function index(Request $request, TryOutService $content)
     {
         $this->authorizeAdmin($request);
 
-        return response()->json(['data' => TryOut::orderBy('sort_order')->orderBy('id')->get()->map(fn ($tryOut) => $content->payload($tryOut))]);
+        return response()->json(['data' => TryOut::with(['program', 'collection'])->orderBy('sort_order')->orderBy('id')->get()->map(fn ($tryOut) => $content->payload($tryOut))]);
     }
 
     public function store(Request $request, TryOutService $content)

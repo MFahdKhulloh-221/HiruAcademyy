@@ -145,6 +145,9 @@ Route::prefix('api')->middleware(['throttle:api', AuthenticateSession::class])->
             Route::get('{practice}/reports/participants', [$controller, 'participants']);
             Route::get('{practice}/reports/attempts/{attempt}', [$controller, 'reportAttempt'])->whereNumber('attempt');
         });
+        Route::get('try-out-collections', [AdminTryOutController::class, 'collections']);
+        Route::post('try-out-collections', [AdminTryOutController::class, 'storeCollection']);
+        Route::patch('try-out-collections/{collection}', [AdminTryOutController::class, 'updateCollection']);
         Route::prefix('try-outs')->group(function () {
             Route::get('/', [AdminTryOutController::class, 'index']);
             Route::post('/', [AdminTryOutController::class, 'store']);

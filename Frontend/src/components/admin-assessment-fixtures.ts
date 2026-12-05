@@ -33,6 +33,7 @@ export type AdminAssessmentQuestion = AssessmentImage & {
   status: "Draft" | "Published";
 };
 export type AdminAssessment = {
+  collectionId?: number | null;
   studioRevision?: string;
   builderCapabilities?: { images: boolean; decimal_points: boolean };
   passages?: ({ id: string; title: string; body: string; blocks?: AssessmentPassageBlock[] | null } & AssessmentImage)[];
