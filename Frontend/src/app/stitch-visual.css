@@ -5728,7 +5728,6 @@ video { height: auto; }
 .level-grid.tryout-collection-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .tryout-collection-card .level-code { background: var(--navy); color: #fff; }
 .tryout-collection-card > .button-primary { background: var(--orange); color: #5a2a00; min-height: 44px; gap: 8px; }
-.tryout-collection-levels { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0 0 16px; }
 .tryout-collection-order { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .tryout-collection-order :is(button, select) { min-width: 44px; min-height: 44px; }
 @media (max-width: 1023px) { .level-grid.tryout-collection-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -100,10 +100,9 @@ export function SenseiTryoutScreen({ membership = "sensei", kind = "tryout" }: {
     <section className="level-grid tryout-collection-grid" aria-label="Koleksi Try Out">{Array.from(groups, ([key, items]) => {
       const collection = items[0].collection;
       return <article className="level-card tryout-collection-card" key={key}>
-        <div className="level-card-top"><span className="level-code"><LuCalendarDays aria-hidden="true" /></span><span className="level-status">{items.length} paket</span></div>
+        <div className="level-card-top"><span className="level-code"><LuCalendarDays aria-hidden="true" /></span></div>
         <h2>{collectionTitle(collection)}</h2>
         <p>{collection ? `Paket simulasi JLPT dalam koleksi ${collection.year}.` : "Paket simulasi JLPT di luar koleksi tahun."}</p>
-        <ul className="tryout-collection-levels" aria-label="Level JLPT tersedia">{levels.filter(value => items.some(item => item.level.toUpperCase() === value)).map(value => <li className="level-status" key={value}>{value}</li>)}</ul>
         <button type="button" className="button button-primary" onClick={() => navigate(key)}>Lihat Try Out <LuArrowRight aria-hidden="true" /></button>
       </article>;
     })}</section>
