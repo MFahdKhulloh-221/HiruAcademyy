@@ -4,14 +4,7 @@ import Link from "next/link";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import {
-  LuBookOpen,
-  LuChevronDown,
-  LuCircleCheck,
-  LuLock,
-  LuRotateCcw,
-  LuSearch,
-} from "react-icons/lu";
+import { LuChevronDown, LuLock, LuSearch } from "react-icons/lu";
 import { StudentNavigation } from "@/components/student-navigation";
 import { StudentTopbar } from "@/components/student-topbar";
 import { parseMembership } from "@/lib/dashboard-mock";
@@ -25,7 +18,7 @@ export function FlashcardCollection() {
   const [search, setSearch] = useState("");
   const [filterMode, setFilterMode] = useState<"all" | "level" | "chapter">("all");
   const [selectedLevel, setSelectedLevel] = useState("N5");
-  const [selectedChapter, setSelectedChapter] = useState("Chapter 1");
+  const [selectedChapter, setSelectedChapter] = useState("");
   const [levelOpen, setLevelOpen] = useState(false);
   const [chapterOpen, setChapterOpen] = useState(false);
 
@@ -44,6 +37,7 @@ export function FlashcardCollection() {
   }, []);
 
   const decks: FlashcardDeck[] = request.data?.decks ?? [];
+  const chapterOptions = [...new Set(decks.map(deck => deck.display_number))].sort((a, b) => a - b).map(number => `Chapter ${number}`);
   const metrics = request.data?.metrics ?? {
     cards_studied: 0,
     cards_available: 0,
@@ -55,25 +49,19 @@ export function FlashcardCollection() {
     {
       label: "KARTU DIPELAJARI",
       value: String(metrics.cards_studied),
-      note: metrics.cards_studied > 0 ? "Dari deck yang selesai" : "Belum ada kartu selesai",
-      icon: LuBookOpen,
     },
     {
       label: "TOTAL KARTU TERSEDIA",
       value: String(metrics.cards_available),
-      note: "Kartu dalam aksesmu",
-      icon: LuRotateCcw,
     },
     {
       label: "DECK SELESAI",
       value: String(metrics.decks_completed),
-      note: "Selesai dipelajari",
-      icon: LuCircleCheck,
     },
   ];
 
   const visible = decks.filter((deck) => {
-    const matchesSearch = `${deck.chapter_number} ${deck.title} ${deck.category} ${deck.level}`
+    const matchesSearch = `${deck.display_number} ${deck.title} ${deck.category} ${deck.level}`
       .toLowerCase()
       .includes(search.toLowerCase());
     if (!matchesSearch) return false;
@@ -83,7 +71,7 @@ export function FlashcardCollection() {
       return deck.level === selectedLevel;
     }
     if (filterMode === "chapter") {
-      return `Chapter ${deck.chapter_number}` === selectedChapter;
+      return `Chapter ${deck.display_number}` === selectedChapter;
     }
     return true;
   });
@@ -105,23 +93,12 @@ export function FlashcardCollection() {
 
         {/* 1. Summary Statistics */}
         <section className="fc-summary-grid" aria-label="Ringkasan Flashcard">
-          {summaryMetrics.map((item) => {
-            const Icon = item.icon;
-            return (
-              <article className="fc-summary-card" key={item.label}>
-                <div className="fc-summary-top">
-                  <span className="fc-summary-icon" aria-hidden="true">
-                    <Icon />
-                  </span>
-                  <span className="fc-summary-label">{item.label}</span>
-                </div>
-                <div className="fc-summary-body">
-                  <strong className="fc-summary-val">{item.value}</strong>
-                  <small className="fc-summary-note">{item.note}</small>
-                </div>
-              </article>
-            );
-          })}
+          {summaryMetrics.map((item) => (
+            <article className="fc-summary-card" key={item.label}>
+              <strong className="fc-summary-val">{item.value}</strong>
+              <span className="fc-summary-label">{item.label}</span>
+            </article>
+          ))}
         </section>
 
         {/* 2. Search + Filters */}
@@ -201,12 +178,12 @@ export function FlashcardCollection() {
                 aria-haspopup="listbox"
                 aria-expanded={chapterOpen}
               >
-                <span>{selectedChapter}</span>
+                <span>{filterMode === "chapter" ? selectedChapter : "Chapter"}</span>
                 <LuChevronDown className={`fc-chevron${chapterOpen ? " open" : ""}`} aria-hidden="true" />
               </button>
               {chapterOpen && (
                 <div className="fc-dropdown-menu" role="listbox">
-                  {["Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4"].map((ch) => (
+                  {chapterOptions.map((ch) => (
                     <button
                       key={ch}
                       type="button"
@@ -242,7 +219,7 @@ export function FlashcardCollection() {
                     setSearch("");
                     setFilterMode("all");
                     setSelectedLevel("N5");
-                    setSelectedChapter("Chapter 1");
+                    setSelectedChapter("");
                   }}
                 >
                   Reset Filter
@@ -251,7 +228,7 @@ export function FlashcardCollection() {
             ) : (
               visible.map((deck) => {
                 return (
-                  <article className={`fc-deck-card${deck.locked ? " is-locked" : ""}`} key={`${deck.program_code}-${deck.chapter_number}`}>
+                  <article className={`fc-deck-card${deck.locked ? " is-locked" : ""}`} key={deck.id}>
                     <span className="fc-deck-glyph" aria-hidden="true">
                       {deck.glyph}
                     </span>
