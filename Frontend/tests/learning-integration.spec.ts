@@ -8,12 +8,12 @@ async function mockLearning(page: import("@playwright/test").Page, failCompletio
     const path = new URL(route.request().url()).pathname;
     const data = path === "/api/me" ? { id: 71, name: "Real Student", email: "student@example.test", whatsapp: "081234567890", role: "student", account_status: "active" }
       : path === "/api/public/programs" ? [{ id: 5, code: "n5", name: "JLPT N5", family: "jlpt" }]
-      : path === "/api/student/dashboard" ? dashboardFixture([{ id: 5, code: "n5", name: "JLPT N5", family: "jlpt" }], { learning: { n5: "preview" }, source_grants: [], replay_levels: [] }, () => [{ id: 9, chapter_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview" }], () => dashboardProgress)
+      : path === "/api/student/dashboard" ? dashboardFixture([{ id: 5, code: "n5", name: "JLPT N5", family: "jlpt" }], { learning: { n5: "preview" }, source_grants: [], replay_levels: [] }, () => [{ id: 9, chapter_number: 1, display_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview" }], () => dashboardProgress)
       : path === "/api/student/leaderboard" ? leaderboardFixture()
       : path === "/api/student/gamification" ? gamificationFixture
       : path === "/api/student/access" ? { learning: { n5: "preview" }, source_grants: [], replay_levels: [] }
-      : path.endsWith("/chapters") ? [{ id: 9, chapter_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview" }]
-      : path.endsWith("/chapters/9") ? { id: 9, chapter_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview", flashcards: [{ id: 1, japanese: "猫", reading: "ねこ", meaning: "Cat", example: "猫です。", sort_order: 0 }], video_lessons: [], modules: [], mini_checkpoint: { exists: true } }
+      : path.endsWith("/chapters") ? [{ id: 9, chapter_number: 1, display_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview" }]
+      : path.endsWith("/chapters/9") ? { id: 9, chapter_number: 1, display_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview", flashcards: [{ id: 1, japanese: "猫", reading: "ねこ", meaning: "Cat", example: "猫です。", sort_order: 0 }], video_lessons: [], modules: [], mini_checkpoint: { exists: true } }
       : path.endsWith("/progress") ? { chapter_id: 9, activities: { flashcard: { total: 1, completed: 0, complete: false } }, mini_unlocked: false }
       : path.endsWith("/completions") ? { chapter_id: 9, activities: { flashcard: { total: 1, completed: 1, complete: true } }, mini_unlocked: true }
       : [];
@@ -57,7 +57,7 @@ test("flashcard classification stays local; canonical completion retries and rep
 
 test("classification advances locally and difficult retry contains only difficult cards", async ({ page }) => {
   const count = await mockLearning(page);
-  await page.route("**/api/student/programs/5/chapters/9", route => route.fulfill({ json: { data: { id: 9, chapter_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview", flashcards: [{ id: 1, japanese: "猫", reading: "ねこ", meaning: "Cat", sort_order: 0 }, { id: 2, japanese: "犬", reading: "いぬ", meaning: "Dog", sort_order: 1 }] } } }));
+  await page.route("**/api/student/programs/5/chapters/9", route => route.fulfill({ json: { data: { id: 9, chapter_number: 1, display_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview", flashcards: [{ id: 1, japanese: "猫", reading: "ねこ", meaning: "Cat", sort_order: 0 }, { id: 2, japanese: "犬", reading: "いぬ", meaning: "Dog", sort_order: 1 }] } } }));
   let release!: () => void;
   const gate = new Promise<void>(resolve => { release = resolve; });
   await page.route("**/api/student/programs/5/chapters/9/completions", async route => { await gate; await route.fallback(); });
@@ -158,7 +158,7 @@ test("dashboard account change discards pending previous account response", asyn
     reads += 1;
     const owner = account;
     if (owner === 71) { started(); await gate; }
-    await route.fulfill({ json: { data: dashboardFixture([{ id: 5, code: "n5", name: "JLPT N5", family: "jlpt" }], { learning: { n5: "preview" }, replay_levels: [], source_grants: [] }, () => [{ id: 9, chapter_number: 1, title: `Private chapter ${owner}`, access: "preview", sort_order: 0 }], chapter_id => ({ chapter_id, activities: { module: { total: 4, completed: owner === 71 ? 3 : 1, complete: false } }, mini_unlocked: false })) } });
+    await route.fulfill({ json: { data: dashboardFixture([{ id: 5, code: "n5", name: "JLPT N5", family: "jlpt" }], { learning: { n5: "preview" }, replay_levels: [], source_grants: [] }, () => [{ id: 9, chapter_number: 1, display_number: 1, title: `Private chapter ${owner}`, access: "preview", sort_order: 0 }], chapter_id => ({ chapter_id, activities: { module: { total: 4, completed: owner === 71 ? 3 : 1, complete: false } }, mini_unlocked: false })) } });
   });
   await page.goto("/dashboard");
   await pending;
@@ -191,7 +191,7 @@ for (const media of [
   { raw: "https://example.test/embed", resolved: "https://youtube.com.evil.test/embed/dQw4w9WgXcQ" },
 ]) test(`video handles resolved media safely: ${media.resolved}`, async ({ page }) => {
   await mockLearning(page);
-  await page.route("**/api/student/programs/5/chapters/9", route => route.fulfill({ json: { data: { id: 9, chapter_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview", video_lessons: [{ id: 11, title: "Actual video", sort_order: 0, video_url: media.raw, video_url_resolved_url: media.resolved }] } } }));
+  await page.route("**/api/student/programs/5/chapters/9", route => route.fulfill({ json: { data: { id: 9, chapter_number: 1, display_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview", video_lessons: [{ id: 11, title: "Actual video", sort_order: 0, video_url: media.raw, video_url_resolved_url: media.resolved }] } } }));
   await page.goto("/learn/n5/chapter-1/video");
   if (media.native) await expect(page.getByLabel("Actual video")).toHaveAttribute("src", media.resolved);
   else if (media.embed) await expect(page.locator("iframe")).toHaveAttribute("src", media.embed);
@@ -201,7 +201,7 @@ for (const media of [
 test("chapter cards split module completion and start audio and reading directly", async ({ page }) => {
   await mockLearning(page);
   await page.route("**/api/student/programs/5/chapters/9", route => route.fulfill({ json: { data: {
-    id: 9, chapter_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview",
+    id: 9, chapter_number: 1, display_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview",
     modules: [
       { id: 21, title: "Grammar", module_type: "grammar", file_url: null, sort_order: 0 },
       { id: 22, title: "Kanji", module_type: "kanji", file_url: null, sort_order: 1 },
@@ -238,7 +238,7 @@ test("video completion retries failures, blocks duplicate clicks and survives re
   let writes = 0;
   const progress = () => ({ chapter_id: 9, activities: { video: { total: 2, completed: completedIds.length, complete: completedIds.length === 2, completed_ids: completedIds } }, mini_unlocked: false });
   await page.route("**/api/student/programs/5/chapters/9", route => route.fulfill({ json: { data: {
-    id: 9, chapter_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview",
+    id: 9, chapter_number: 1, display_number: 1, title: "Canonical Chapter", sort_order: 0, access: "preview",
     video_lessons: [{ id: 11, title: "First video", video_url: null, sort_order: 0 }, { id: 12, title: "Second video", video_url: null, sort_order: 1 }],
   } } }));
   await page.route("**/api/student/programs/5/chapters/9/progress", route => route.fulfill({ json: { data: progress() } }));

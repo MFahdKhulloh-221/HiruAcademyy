@@ -36,10 +36,10 @@ export function StudentProgressScreen() {
           <button type="button" onClick={request.retry}>Coba Lagi</button>
         </p>
       )}
-      {!gamification.data && !gamification.error && <LoadingSkeleton variant="stats" rows={1} label="Memuat XP Mingguan…" />}
+      {!gamification.data && !gamification.error && <LoadingSkeleton variant="stats" rows={1} label="Memuat Total XP…" />}
       {gamification.error && <p role="alert">{gamification.error} <button type="button" className="button button-secondary" onClick={gamification.retry}>Coba Lagi</button></p>}
       {gamification.data && <section className="dash-leaderboard-section gamification-challenge">
-        <div className="gamification-metrics"><span><strong>{gamification.data.weekly_xp.toLocaleString("id-ID")} XP</strong>XP Mingguan</span></div>
+        <div className="gamification-metrics"><span><strong>{gamification.data.total_xp.toLocaleString("id-ID")} XP</strong>Total XP</span></div>
         <GamificationChallenge challenge={gamification.data.challenge} />
       </section>}
 
@@ -120,8 +120,8 @@ export function StudentProgressScreen() {
           <h2>Rincian Chapter</h2>
           <div style={{ display: "grid", gap: "10px", marginTop: "16px" }}>
             {data.chapters.map(ch => (
-              <article key={`${ch.program_code}-${ch.chapter_number}`} className="milestone-item">
-                <span className="milestone-number">{String(ch.chapter_number).padStart(2, "0")}</span>
+              <article key={ch.chapter_id} className="milestone-item">
+                <span className="milestone-number">{String(ch.display_number).padStart(2, "0")}</span>
                 <div className="milestone-info">
                   <strong>{ch.title} ({ch.program_code.toUpperCase()})</strong>
                   <small>{ch.completed}/{ch.required} materi selesai</small>

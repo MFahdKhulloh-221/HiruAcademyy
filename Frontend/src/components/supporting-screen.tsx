@@ -5,9 +5,8 @@ import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { useState } from "react";
 import { ProfileScreen } from "@/components/profile-screen";
 import { StudentTopbar } from "@/components/student-topbar";
-import { LuArrowLeft, LuAward, LuBookOpen, LuCircleCheck, LuGraduationCap, LuReceipt, LuShieldCheck } from "react-icons/lu";
+import { LuAward, LuBookOpen, LuCircleCheck, LuGraduationCap, LuReceipt, LuShieldCheck } from "react-icons/lu";
 import { StudentAffiliateScreen } from "@/components/student-affiliate-screen";
-import { StudentBreadcrumb } from "@/components/student-breadcrumb";
 import { StudentNavigation } from "@/components/student-navigation";
 import { StudentNotificationsScreen } from "@/components/student-notifications-screen";
 import { StudentCommunityScreen } from "@/components/student-community-screen";
@@ -32,18 +31,24 @@ export function SupportingScreen(props: Props) {
   const { kind, membership } = props;
   if (kind === "library") return <LearningLibrary />;
   if (kind === "practice") return <PracticeScreen membership={membership} resolvedCatalog={props} />;
-  return <div className="supporting-shell student-shell"><StudentNavigation membership={membership} /><div className="supporting-body"><StudentTopbar membership={membership} /><main className={`supporting-main ${kind === "renewal" ? "renewal" : kind}-page`}>
-    {kind === "notifications" ? <StudentNotificationsScreen /> : kind === "community" ? <StudentCommunityScreen membership={membership} /> : kind === "progress" ? <StudentProgressScreen /> : kind === "leaderboard" ? <StudentLeaderboardScreen /> : kind === "certificate" ? <StudentCertificateCenter /> : kind === "profile" ? <ProfileScreen access={props.access} programs={props.programs} /> : kind === "affiliate" ? <StudentAffiliateScreen /> : kind === "renewal" ? <RenewalScreen {...props} /> : <EmptySupportingScreen kind={kind} />}
+  if (kind === "community") return <StudentCommunityScreen membership={membership} studentShell />;
+  const breadcrumbs = kind === "renewal" ? [
+    { label: "Profil", href: `/profile?membership=${membership}` },
+    { label: "Membership", href: `/renewal?membership=${membership}` },
+    ...(props.breadcrumbCurrent ? [{ label: props.breadcrumbCurrent }] : []),
+  ] : kind === "createPost" ? [{ label: "Diskusi Member", href: `/community?membership=${membership}` }, { label: "Buat Diskusi" }] : undefined;
+  return <div className="supporting-shell student-shell"><StudentNavigation membership={membership} /><div className="supporting-body"><StudentTopbar membership={membership} breadcrumbs={breadcrumbs} /><main className={`supporting-main ${kind === "renewal" ? "renewal" : kind}-page`}>
+    {kind === "notifications" ? <StudentNotificationsScreen /> : kind === "progress" ? <StudentProgressScreen /> : kind === "leaderboard" ? <StudentLeaderboardScreen /> : kind === "certificate" ? <StudentCertificateCenter /> : kind === "profile" ? <ProfileScreen access={props.access} programs={props.programs} /> : kind === "affiliate" ? <StudentAffiliateScreen /> : kind === "renewal" ? <RenewalScreen {...props} /> : <EmptySupportingScreen kind={kind} />}
   </main></div></div>;
 }
 
 function EmptySupportingScreen({ kind }: { kind: SupportingKind }) {
   const data = kind === "practice" ? { eyebrow: "LATIHAN", title: "Latihan", description: "" } : supportingData[kind];
-  return <>{kind === "createPost" && <StudentBreadcrumb items={[{ label: "Diskusi Member", href: "/community" }, { label: "Buat Diskusi" }]} />}<header className="supporting-header"><p className="dash-kicker">{data.eyebrow}</p><h1>{data.title}</h1><p>{data.description}</p></header><section className="library-empty"><p role="status">OPEN: layanan ini belum tersedia. Belum ada data untuk ditampilkan.</p>{kind === "progress" && <Link className="button button-secondary" href="/journey">Perjalanan Level</Link>}</section></>;
+  return <><header className="supporting-header"><p className="dash-kicker">{data.eyebrow}</p><h1>{data.title}</h1><p>{data.description}</p></header><section className="library-empty"><p role="status">OPEN: layanan ini belum tersedia. Belum ada data untuk ditampilkan.</p>{kind === "progress" && <Link className="button button-secondary" href="/journey">Perjalanan Level</Link>}</section></>;
 }
 
 
-function RenewalScreen({ membership, access, programs, targetProgram, targetPlan, breadcrumbCurrent, invoiceId }: Props) {
+function RenewalScreen({ membership, access, programs, targetProgram, targetPlan, invoiceId }: Props) {
   const isFree = membership === "free";
   const ownedPrograms = programs.filter(item => access.source_grants.some(grant => grant.program_code === item.code));
   const recommendedPrograms = [...ownedPrograms, ...programs.filter(item => !ownedPrograms.includes(item))];
@@ -82,11 +87,6 @@ function RenewalScreen({ membership, access, programs, targetProgram, targetPlan
   const dateFormat = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Jakarta" });
 
   return <>
-    <div className="renewal-top-nav">
-      <Link className="renewal-top-back" href="/profile"><LuArrowLeft aria-hidden="true" /><span>Kembali ke Profil</span></Link>
-      {breadcrumbCurrent && <StudentBreadcrumb items={[{ label: "Membership", href: "/renewal" }, { label: breadcrumbCurrent }]} />}
-    </div>
-
     <header className="supporting-header renewal-header">
       <p className="dash-kicker">MEMBERSHIP</p>
       <h1>Lanjutkan Akses Tanpa Kehilangan Progres</h1>

@@ -3,7 +3,8 @@
 import { useCallback, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
-import { LuFileCheck, LuArrowLeft } from "react-icons/lu";
+import { LuFileCheck } from "react-icons/lu";
+import { SenseiShell } from "@/components/sensei-shell";
 import { ChapterAssessment } from "@/components/chapter-assessment";
 import { useAuth } from "@/components/auth-provider";
 import { useLearningRequest, type LearningCatalog } from "@/components/learning-hooks";
@@ -46,24 +47,15 @@ export function MiniCheckpointScreen({ membership = "sensei", resolvedCatalog }:
   const catalog = useLearningRequest(load, "mini-checkpoints");
 
   if (selected) {
-    return (
-      <div data-membership={membership} className="mini-runner-container">
-        <button
-          className="sensei-back button button-secondary"
-          type="button"
-          onClick={() => {
-            const url = new URL(window.location.href);
-            for (const key of ["mini_level", "mini_chapter", "mini_session", "mini_part", "attempt"]) url.searchParams.delete(key);
-            window.history.replaceState(null, "", url);
-          }}
-          style={{ marginBottom: "20px", display: "inline-flex", alignItems: "center", gap: "8px" }}
-        >
-          <LuArrowLeft aria-hidden="true" />
-          <span>Kembali ke Daftar</span>
-        </button>
-        <ChapterAssessment {...selected} resolvedCatalog={resolvedCatalog} kind="mini" />
-      </div>
-    );
+    const entry = catalog.data?.find(({ program, chapter }) => programSlug(program.code) === selected.level && `chapter-${chapter.chapter_number}` === selected.chapterSlug);
+    const backToList = () => {
+      const url = new URL(window.location.href);
+      for (const key of ["mini_level", "mini_chapter", "mini_session", "mini_part", "attempt"]) url.searchParams.delete(key);
+      window.history.replaceState(null, "", url);
+    };
+    return <SenseiShell membership={membership} breadcrumbs={[{ label: "Mini Checkpoint", onSelect: backToList }, { label: entry ? `${entry.program.name} · Chapter ${entry.chapter.display_number}` : "Detail Mini Checkpoint" }]}>
+      <div data-membership={membership} className="mini-runner-container"><ChapterAssessment {...selected} resolvedCatalog={resolvedCatalog} kind="mini" /></div>
+    </SenseiShell>;
   }
 
   const items = (catalog.data ?? []).filter(context =>
@@ -71,7 +63,7 @@ export function MiniCheckpointScreen({ membership = "sensei", resolvedCatalog }:
   );
 
   return (
-    <div className="mini-checkpoint-page">
+    <SenseiShell membership={membership}><div className="mini-checkpoint-page">
       <div className="mini-list-head">
         <header className="sensei-page-head">
           <p className="dash-kicker">MINI CHECKPOINT</p>
@@ -117,7 +109,7 @@ export function MiniCheckpointScreen({ membership = "sensei", resolvedCatalog }:
                   <LuFileCheck />
                 </span>
                 <div>
-                  <h3>{context.program.name} • Mini Checkpoint Chapter {context.chapter.chapter_number}</h3>
+                  <h3>{context.program.name} • Mini Checkpoint Chapter {context.chapter.display_number}</h3>
                   <p>
                     {context.chapter.title} • {unlocked ? "Seluruh aktivitas chapter telah selesai" : context.progress?.mini_eligible === false ? "Mini Checkpoint tersedia untuk level N5–N2 dengan akses aktif Belajar Mandiri (LMS) atau Belajar dengan Sensei (LMS + Sensei)." : !["full", "preview"].includes(context.chapter.access) ? "Mini Checkpoint belum dapat dibuka karena chapter ini belum termasuk dalam akses belajarmu." : "Selesaikan seluruh aktivitas chapter untuk membuka"}
                   </p>
@@ -160,6 +152,6 @@ export function MiniCheckpointScreen({ membership = "sensei", resolvedCatalog }:
           </section>
         )}
       </section>
-    </div>
+    </div></SenseiShell>
   );
 }

@@ -7,7 +7,6 @@ import { LoadingSkeleton } from "@/components/loading-skeleton";
 import { useAuth } from "@/components/auth-provider";
 import { StudentNavigation } from "@/components/student-navigation";
 import { StudentTopbar } from "@/components/student-topbar";
-import { StudentBreadcrumb } from "@/components/student-breadcrumb";
 import { useLearningCatalog } from "@/components/learning-hooks";
 import { learningMembership } from "@/lib/learning-api";
 import styles from "@/components/student-invoices.module.css";
@@ -40,7 +39,6 @@ function InvoiceDetail({ id }: { id: string }) {
   const status = invoiceStatuses[invoice.status] ?? invoice.status;
   const instruction = instructions[invoice.status] ?? { title: "Status pesanan", text: "Perbarui status atau hubungi Admin untuk informasi pesanan." };
   return <>
-    <Link className={styles.back} href="/invoice">Pesanan Saya</Link>
     <header className={styles.header}>
       <div className={styles.cardHeader}><p className={styles.kicker}>INVOICE #{invoice.id}</p><InvoiceStatus status={invoice.status} /></div>
       <h1>{instruction.title}</h1><p>{instruction.text}</p>
@@ -73,15 +71,15 @@ function InvoiceDetail({ id }: { id: string }) {
 
 function InvoiceContent() {
   const id = useSearchParams().get("id");
-  if (id === null) return <StudentInvoices />;
-  return /^\d+$/.test(id) ? <InvoiceDetail key={id} id={id} /> : <><p role="alert">ID tidak valid.</p><Link className="button button-dark" href="/invoice">Pesanan Saya</Link></>;
-}
-export default function InvoicePage() {
   const catalog = useLearningCatalog();
   const membership = catalog.data ? learningMembership(catalog.data.access) : "free";
-  return <div className="supporting-shell student-shell"><StudentNavigation membership={membership} /><div className="supporting-body"><StudentTopbar membership={membership} /><main className="supporting-main">
-    <div className={styles.content}><StudentBreadcrumb items={[{ label: "Profil", href: "/profile" }, { label: "Pesanan Saya" }]} />
-      <Suspense fallback={<LoadingSkeleton variant="article" label="Memuat invoice..." />}><InvoiceContent /></Suspense>
-    </div>
+  const validId = id !== null && /^\d+$/.test(id);
+  const breadcrumbs = [{ label: "Profil", href: "/profile" }, { label: "Pesanan Saya", href: "/invoice" }, ...(id === null ? [] : [{ label: validId ? `Invoice #${id}` : "Detail Pesanan" }])];
+  return <div className="supporting-shell student-shell"><StudentNavigation membership={membership} /><div className="supporting-body"><StudentTopbar membership={membership} breadcrumbs={breadcrumbs} /><main className="supporting-main">
+    <div className={styles.content}>{id === null ? <StudentInvoices /> : validId ? <InvoiceDetail key={id} id={id} /> : <p role="alert">ID tidak valid.</p>}</div>
   </main></div></div>;
+}
+
+export default function InvoicePage() {
+  return <Suspense fallback={<LoadingSkeleton variant="article" label="Memuat invoice..." />}><InvoiceContent /></Suspense>;
 }

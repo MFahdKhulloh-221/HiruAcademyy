@@ -7,7 +7,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     const programs = [{ id: 1, code: "n5", name: "JLPT N5", family: "jlpt" }];
     const access = { learning: { n5: "full" as const }, replay_levels: [], source_grants: [{ plan_code: "lms", program_code: "n5" }] };
-    const chapter = { id: 11, chapter_number: 1, title: "Chapter Satu", sort_order: 1, access: "full" as const };
+    const chapter = { id: 11, chapter_number: 1, display_number: 1, title: "Chapter Satu", sort_order: 1, access: "full" as const };
     const progress = { chapter_id: 11, activities: { audio: { total: 1, completed: 0, complete: false }, reading: { total: 1, completed: 0, complete: false } }, mini_unlocked: false };
     const starts: string[] = [];
     let answers: Record<string, string> = {};
@@ -39,7 +39,7 @@ for (const width of [1440, 390]) {
       if (path.endsWith("/chapters")) return reply([chapter]);
       if (path.endsWith("/progress")) return reply(progress);
       if (path === "/api/student/programs/1/chapters/11") return reply({ ...chapter, flashcards: [{ id: 21, japanese: "猫", reading: "ねこ", meaning: "Kucing", example: "猫です。", sort_order: 1 }], modules: [], video_lessons: [] });
-      if (path === "/api/student/flashcards") return reply({ metrics: { cards_studied: 0, cards_available: 1, decks_completed: 0, streak_days: 0 }, decks: [{ id: 11, program_code: "n5", program_name: "JLPT N5", level: "N5", chapter_number: 1, chapter_title: "Chapter Satu", title: "Kosakata", category: "Kosakata", card_count: 1, progress: 0, glyph: "猫", description: "Kartu kosakata", action: "Mulai", cta_label: "Mulai Flashcard", locked: false, href: "/learn/n5/chapter-1/flashcards" }] });
+      if (path === "/api/student/flashcards") return reply({ metrics: { cards_studied: 0, cards_available: 1, decks_completed: 0, streak_days: 0 }, decks: [{ id: 11, program_code: "n5", program_name: "JLPT N5", level: "N5", chapter_number: 1, display_number: 1, chapter_title: "Chapter Satu", title: "Kosakata", category: "Kosakata", card_count: 1, progress: 0, glyph: "猫", description: "Kartu kosakata", action: "Mulai", cta_label: "Mulai Flashcard", locked: false, href: "/learn/n5/chapter-1/flashcards" }] });
       return reply([]);
     });
     await page.goto("/dashboard");

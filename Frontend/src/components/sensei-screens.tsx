@@ -3,8 +3,11 @@
 import Link from "next/link";
 import { LoadingSkeleton, type LoadingSkeletonProps } from "@/components/loading-skeleton";
 import { useSearchParams } from "next/navigation";
+import { JourneyShell } from "@/components/journey-shell";
+import { SenseiShell } from "@/components/sensei-shell";
+import type { Membership } from "@/lib/dashboard-mock";
 import { useCallback, useState } from "react";
-import { LuArrowLeft, LuPlay, LuSearch } from "react-icons/lu";
+import { LuPlay, LuSearch } from "react-icons/lu";
 import { useLearningRequest } from "@/components/learning-hooks";
 import { replayLevels } from "@/lib/sensei-mock";
 import { safeSystemUrl, studentReplays, studentSchedules, systemData, systemId, type ClassSchedule, type ReplayPlaylist, type ReplayVideo } from "@/lib/schedule-replay-api";
@@ -93,19 +96,18 @@ export function ScheduleScreen() {
   </div>;
 }
 
-export function ClassDetailScreen({ scheduleId }: { scheduleId?: string } = {}) {
+export function ClassDetailScreen({ membership, scheduleId }: { membership: Membership; scheduleId?: string }) {
   const search = useSearchParams();
   const id = scheduleId || search.get("id") || "";
   const load = useCallback(async (signal: AbortSignal) => systemData<ClassSchedule>(`/api/student/class-schedules/${systemId(id)}`, signal), [id]);
   const request = useLearningRequest(load, `schedule:${id}`);
-  if (!request.data) return <RequestState {...request} variant="article" />;
   const item = request.data;
-  return <div className="batch3-schedule">
-    <Link className="sensei-back" href="/schedule"><LuArrowLeft aria-hidden="true" /> Kembali Jadwal</Link><PageHead eyebrow="DETAIL KELAS • BIMBINGAN SENSEI" title={item.title} description={item.description || ""} />
+  return <SenseiShell membership={membership} breadcrumbs={[{ label: "Jadwal", href: `/schedule?membership=${membership}` }, { label: item?.title ?? "Detail Kelas" }]}>
+    {!item ? <RequestState {...request} variant="article" /> : <div className="batch3-schedule"><PageHead eyebrow="DETAIL KELAS • BIMBINGAN SENSEI" title={item.title} description={item.description || ""} />
     <section className="class-session-card batch3-class-detail"><header><p className="dash-kicker">Zoom</p><span className="batch3-status">{sessionStatus(item)}</span></header><ScheduleMetadata item={item} />
       {safeSystemUrl(item.meeting_url) ? <a className="button button-dark" href={item.meeting_url!} target="_blank" rel="noopener noreferrer">Link Aktif Saat Sesi</a> : <button className="button button-dark" disabled>Link Zoom belum aktif</button>}
     </section><section className="sensei-announcement"><strong>Pengumuman</strong><p>Jadwal dan rekaman replay diperbarui secara berkala setelah sesi selesai.</p></section><Link className="button button-secondary" href="/replay">Lihat Replay</Link>
-  </div>;
+  </div>}</SenseiShell>;
 }
 
 function ReplayPreview({ item }: { item: ReplayPlaylist }) {
@@ -137,22 +139,24 @@ function replayMediaUrl(video?: ReplayVideo) {
   return safeSystemUrl(url) ? url : null;
 }
 
-export function ReplayPlayerScreen({ playlistId }: { playlistId?: string; youtubeVideoId?: string; purchasedLevel?: string } = {}) {
+export function ReplayPlayerScreen({ membership, playlistId }: { membership: Membership; playlistId?: string }) {
   const search = useSearchParams();
   const id = playlistId || search.get("id") || "";
   const load = useCallback(async (signal: AbortSignal) => systemData<ReplayPlaylist>(`/api/student/replay-playlists/${systemId(id)}`, signal), [id]);
   const request = useLearningRequest(load, `replay:${id}`);
   const [selection, setSelection] = useState<{ playlist: string; video: number }>();
-  if (!request.data) return <RequestState {...request} variant="learning" />;
+  const replayHome = `/replay?membership=${membership}`;
+  if (!request.data) return <JourneyShell membership={membership} breadcrumbs={[{ label: "Replay", href: replayHome }, { label: "Detail Replay" }]}><RequestState {...request} variant="learning" /></JourneyShell>;
   const item = request.data;
   const video = item.videos?.find(value => selection?.playlist === id && value.id === selection.video) || item.videos?.[0];
   const mediaUrl = replayMediaUrl(video);
-  return <div className="batch3-replay replay-player-page">
-    <Link className="sensei-back" href="/replay"><LuArrowLeft aria-hidden="true" /> Kembali ke Replay</Link><PageHead eyebrow="REPLAY" title={item.title} description={item.description || ""} />
+  const selectedVideo = video && selection?.playlist === id && video.id === selection.video ? video : undefined;
+  return <JourneyShell membership={membership} breadcrumbs={[{ label: "Replay", href: replayHome }, { label: item.title, onSelect: selectedVideo ? () => setSelection(undefined) : undefined }, ...(selectedVideo ? [{ label: selectedVideo.title }] : [])]}><div className="batch3-replay replay-player-page">
+    <PageHead eyebrow="REPLAY" title={item.title} description={item.description || ""} />
     <section className="batch3-replay-detail"><span className="replay-category-tag">{item.program?.name || item.program?.code.toUpperCase()}</span>{video && <><h2>{video.title}</h2>{video.description && <p>{video.description}</p>}<dl className="batch3-metadata"><div><dt>Sensei</dt><dd>{video.sensei_name || "—"}</dd></div>{video.recorded_at && <div><dt>Tanggal</dt><dd><time dateTime={video.recorded_at}>{scheduleDate.format(new Date(video.recorded_at))}</time></dd></div>}{video.chapter && <div><dt>Chapter</dt><dd>{contextLabel("Chapter", video.chapter)}</dd></div>}{video.session && <div><dt>Sesi</dt><dd>{contextLabel("Sesi", video.session)}</dd></div>}</dl></>}</section>
     <section className="replay-player-container batch3-replay-player">{video && mediaUrl ? <ReplayMedia url={mediaUrl} title={video.title} /> : <section className="batch3-media-empty"><LuPlay aria-hidden="true" /><h2>{item.videos?.length ? "Replay sedang diproses" : "Belum ada rekaman"}</h2><p>{item.videos?.length ? "Media rekaman belum tersedia atau URL tidak valid." : "Daftar rekaman akan tampil setelah dipublikasikan."}</p></section>}</section>
     <section className="replay-markers"><h2>Daftar Rekaman Sesi</h2>{item.videos?.map(value => <button className={video?.id === value.id ? "active" : ""} aria-pressed={video?.id === value.id} disabled={!replayMediaUrl(value)} type="button" key={value.id} onClick={() => setSelection({ playlist: id, video: value.id })}><strong>{value.title}</strong><small>{!replayMediaUrl(value) ? "Belum tersedia" : video?.id === value.id ? "Dipilih" : "Tersedia"}</small><span>{[contextLabel("Chapter", value.chapter), contextLabel("Sesi", value.session), value.sensei_name].filter(Boolean).join(" • ")}</span></button>)}</section><section className="sensei-announcement"><strong>Status publikasi</strong><p>Replay tampil setelah rekaman sesi selesai diverifikasi dan dipublikasikan.</p></section>
-  </div>;
+  </div></JourneyShell>;
 }
 
 function ReplayMedia({ url, title }: { url: string; title: string }) {

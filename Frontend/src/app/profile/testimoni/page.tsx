@@ -123,7 +123,7 @@ export default function StudentTestimonialPage() {
   }
   const membership = catalog.data ? learningMembership(catalog.data.access) : "free";
   const preview: TestimonialContent = { id: 0, name: user?.name ?? "", image: user?.avatar ?? null, image_resolved_url: user?.avatar_resolved_url, context, quote: draft.quote || "Komentar pengalaman belajarmu akan tampil di sini.", type, title: draft.title, video_title: draft.title, video_url: draft.videoUrl, video_thumbnail: draft.thumbnail, show_on_testimonials: false };
-  return <div className="supporting-shell student-shell"><StudentNavigation membership={membership} /><div className="supporting-body"><StudentTopbar membership={membership} /><main className={`supporting-main profile-page ${styles.page}`}>
+  return <div className="supporting-shell student-shell"><StudentNavigation membership={membership} /><div className="supporting-body"><StudentTopbar membership={membership} breadcrumbs={[{ label: "Profil", href: `/profile?membership=${membership}` }, { label: "Testimoni Saya" }]} /><main className={`supporting-main profile-page ${styles.page}`}>
     <header className={`supporting-heading ${styles.heading}`}><p className="dash-kicker">TESTIMONI SAYA</p><h1>Bagikan Pengalaman Belajarmu</h1><p>Tulis pengalaman atau bagikan video. Testimoni berizin langsung tampil di halaman Testimoni; Landing dipilih Admin.</p></header>
     <div className={styles.layout}>
       <form className={styles.form} onSubmit={save} aria-busy={busy}>

@@ -23,7 +23,7 @@ async function mockMiniApi(page: Page, questionCount = 1, faults: { startDelay?:
   page.on("pageerror", error => errors.push(error.message));
   const count = (method: string, path: string, owner = account) => calls.filter(call => call === `${owner}:${method} ${path}`).length;
   const chapter = (program: number): CanonicalChapter => ({
-    id: program === 5 ? 9 : 8, chapter_number: 1, sort_order: 0,
+    id: program === 5 ? 9 : 8, chapter_number: 1, display_number: 1, sort_order: 0,
     title: faults.longTitle ? `Pembahasan pola kalimat dan latihan percakapan ${"bersamaSensei".repeat(8)}` : `${account} ${program === 5 ? "N5" : "N4"} content`,
     access: account === "B" && program === 4 ? "none" : "full",
     flashcards: [{ id: program * 10, japanese: program === 5 ? "猫" : "犬", reading: program === 5 ? "ねこ" : "いぬ", meaning: program === 5 ? "Cat" : "Dog", example: null, sort_order: 0 }],

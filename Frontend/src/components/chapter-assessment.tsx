@@ -42,5 +42,5 @@ function MiniChapterAssessment({ programId, chapter, chapterHref, level }: { pro
   const { user } = useAuth();
   const group = chapter.mini_checkpoints?.find(item => item.session === 1 && item.part === 1);
   const scope = `${user?.id}/${programId}/${chapter.id}/mini/1/1`;
-  return <BackendAssessmentRunner key={scope} scope={scope} path={chapterAttemptPath(programId, chapter.id)} title="Mini Checkpoint" startBody={{ kind: "mini", session: 1, part: 1 }} miniContext={{ level, chapter: chapter.chapter_number, chapterTitle: chapter.title, ready: group?.configuration_valid === true, questionCount: group?.question_count ?? 0, durationMinutes: group?.duration_minutes ?? null, passingScore: group?.passing_score ?? null, href: chapterHref }} />;
+  return <BackendAssessmentRunner key={scope} scope={scope} path={chapterAttemptPath(programId, chapter.id)} title="Mini Checkpoint" startBody={{ kind: "mini", session: 1, part: 1 }} miniContext={{ level, chapter: chapter.display_number, chapterTitle: chapter.title, ready: group?.configuration_valid === true, questionCount: group?.question_count ?? 0, durationMinutes: group?.duration_minutes ?? null, passingScore: group?.passing_score ?? null, href: chapterHref }} />;
 }

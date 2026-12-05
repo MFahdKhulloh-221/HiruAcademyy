@@ -6,7 +6,8 @@ import { useLearningRequest } from "@/components/learning-hooks";
 import { LuCalendar, LuClipboardCheck, LuFolder, LuNewspaper, LuReceipt, LuUsers } from "react-icons/lu";
 import { commercialData } from "@/lib/commercial-api";
 import { AdminShell } from "@/components/admin-shell";
-import { AdminBreadcrumb, AdminDataTable, AdminDialog, AdminPageHeader, AdminSection, AdminStatusBadge } from "@/components/admin-primitives";
+import { AdminBreadcrumb, AdminDataTable, AdminPageHeader, AdminSection, AdminStatusBadge } from "@/components/admin-primitives";
+import { AdminUserDetail, type AdminStudent } from "@/components/admin-users-prototype";
 
 const quickActions = [
   { label: "Tinjau Invoice", href: "/admin/invoice", detail: "Tinjau invoice dan status pembayaran.", icon: LuReceipt, tone: "orange", highlight: false },
@@ -17,7 +18,7 @@ const quickActions = [
   { label: "Kelola Placement Test", href: "/admin/placement-hasil", detail: "Buka area Placement Test.", icon: LuClipboardCheck, tone: "navy", highlight: false },
 ];
 
-type DashboardUser = { id: number; name: string; email: string; whatsapp: string; account_status: string; membership: string; program: string; activeUntil: string; status: string };
+type DashboardUser = AdminStudent & { membership: string; program: string; activeUntil: string; status: string };
 
 async function loadDashboardUsers(signal: AbortSignal) {
   const rows = await commercialData<(DashboardUser & { effective_access: { source_grants: { plan_code: string; program_code: string; ends_at: string }[] } })[]>("/api/admin/users?include=effective_access", signal);
@@ -49,8 +50,6 @@ export default function AdminDashboardPage() {
         { key: "status", header: "Status", cell: (row) => <AdminStatusBadge status={row.status} /> },
       ]} actions={{ header: "Aksi", cell: (row) => <button className="admin-detail-button" type="button" onClick={() => setSelected(row)} aria-label={`Detail ${row.name}`}>Detail</button> }} />
     </AdminSection>
-    <AdminDialog open={!!selected} title="Detail Pengguna" close={() => setSelected(null)}>{selected && <dl className="admin-user-detail">{[
-      ["Nama Siswa", selected.name], ["Email", selected.email], ["WhatsApp", selected.whatsapp], ["Role", "student"], ["Membership", selected.membership], ["Level / Program", selected.program], ["Aktif Sampai", selected.activeUntil], ["Status", selected.status],
-    ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}</AdminDialog>
+    {selected && <AdminUserDetail key={selected.id} selectedUser={selected} close={() => setSelected(null)} />}
   </main></AdminShell>;
 }

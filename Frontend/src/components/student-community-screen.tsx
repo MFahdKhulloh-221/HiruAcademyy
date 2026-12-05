@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { StudentNavigation } from "@/components/student-navigation";
+import { StudentTopbar } from "@/components/student-topbar";
 import { ApiError } from "@/lib/api";
 import "./student-community.css";
 import { LoadingSkeleton } from "@/components/loading-skeleton";
@@ -32,12 +34,12 @@ function chatError(cause: unknown) {
   return "Permintaan belum berhasil. Coba lagi.";
 }
 
-export function StudentCommunityScreen({ membership }: { membership: Membership }) {
+export function StudentCommunityScreen({ membership, studentShell = false }: { membership: Membership; studentShell?: boolean }) {
   const { user } = useAuth();
-  return user ? <CommunitySession key={String(user.id)} membership={membership} /> : null;
+  return user ? <CommunitySession key={String(user.id)} membership={membership} studentShell={studentShell} /> : null;
 }
 
-function CommunitySession({ membership }: { membership: Membership }) {
+function CommunitySession({ membership, studentShell }: { membership: Membership; studentShell: boolean }) {
   const { user } = useAuth();
   const params = useSearchParams();
   const [topicId, setTopicId] = useState<number>();
@@ -51,8 +53,19 @@ function CommunitySession({ membership }: { membership: Membership }) {
     ?? topics.data?.find(topic => topic.slug !== "tanya-sensei")
     ?? topics.data?.[0];
 
+  function backToTopics() {
+    setMobileChat(false);
+    if (!studentShell) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("topic")) {
+      setTopicId(selected?.id);
+      url.searchParams.delete("topic");
+      window.history.replaceState(null, "", url);
+    }
+  }
+
   const filtered = (topics.data ?? []).filter(topic => `${topic.title} ${topic.description ?? ""}`.toLocaleLowerCase("id-ID").includes(search.trim().toLocaleLowerCase("id-ID")));
-  return <section className={`community-chat-page${mobileChat ? " community-mobile-chat" : ""}`} aria-label="Komunitas">
+  const conversation = <section className={`community-chat-page${mobileChat ? " community-mobile-chat" : ""}`} aria-label="Komunitas">
     <aside className="community-group-panel">
       <header className="community-group-heading"><h1>Komunitas</h1><p>Terhubung, belajar, dan berbagi bersama.</p></header>
       <label className="community-group-search"><LuSearch aria-hidden="true" /><input aria-label="Cari grup" placeholder="Cari grup…" value={search} onChange={event => setSearch(event.target.value)} /></label>
@@ -66,13 +79,14 @@ function CommunitySession({ membership }: { membership: Membership }) {
         {topics.data && !filtered.length && <p className="community-list-empty" role="status">{search ? "Grup tidak ditemukan." : "Belum ada kategori komunitas."}</p>}
       </section>
     </aside>
-    {selected && user ? <CommunityConversation key={`${user.id}-${selected.id}`} topic={selected} userId={Number(user.id)} canPost={(selected.slug === "tanya-sensei" ? membership === "sensei" : membership !== "free") || user.role === "admin"} onBack={() => setMobileChat(false)}
+    {selected && user ? <CommunityConversation key={`${user.id}-${selected.id}`} topic={selected} userId={Number(user.id)} canPost={(selected.slug === "tanya-sensei" ? membership === "sensei" : membership !== "free") || user.role === "admin"} onBack={backToTopics}
       pending={pending[selected.id]} onPending={value => setPending(current => {
         const next = { ...current };
         if (value) next[selected.id] = value; else delete next[selected.id];
         return next;
       })} /> : <div className="community-chat-welcome"><span className="community-welcome-icon"><LuMessagesSquare aria-hidden="true" /></span><h2>Ruang untuk tumbuh bersama</h2><p>Pilih grup untuk membaca pesan dan ikut percakapan.</p></div>}
   </section>;
+  return studentShell ? <div className="supporting-shell student-shell"><StudentNavigation membership={membership} /><div className="supporting-body"><StudentTopbar membership={membership} backToDashboard breadcrumbs={mobileChat && selected ? [{ label: "Diskusi Member", onSelect: backToTopics }, { label: selected.title }] : undefined} /><main className="supporting-main community-page">{conversation}</main></div></div> : conversation;
 }
 
 function CommunityConversation({ topic, userId, canPost, pending, onPending, onBack }: {

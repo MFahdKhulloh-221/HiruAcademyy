@@ -17,7 +17,7 @@ async function harness(page: Page, membership: "free" | "lms" | "sensei" | "admi
   const since = () => Number((clock.now() - epoch).toFixed(2));
   const api = (request: Request) => /^\/(api\/|sanctum\/)/.test(new URL(request.url()).pathname);
   const access = { learning: Object.fromEntries(programs.map(p => [p.code, membership === "free" ? "preview" as const : "full" as const])), source_grants: membership === "free" ? [] : programs.map(p => ({ plan_code: membership === "admin" ? "sensei" : membership, program_code: p.code, ends_at: "2027-01-01T00:00:00Z" })), replay_levels: [] };
-  const chapters = (id: number) => Array.from({ length: chapterCount }, (_, index) => ({ id: id * 100 + index + 1, chapter_number: index + 1, title: `Fixture ${programs[id - 1].name} Chapter ${index + 1}`, sort_order: index, access: membership === "free" && index > 0 ? "locked" : "full", mini_checkpoint: { exists: true } }));
+  const chapters = (id: number) => Array.from({ length: chapterCount }, (_, index) => ({ id: id * 100 + index + 1, chapter_number: index + 1, display_number: index + 1, title: `Fixture ${programs[id - 1].name} Chapter ${index + 1}`, sort_order: index, access: membership === "free" && index > 0 ? "locked" : "full", mini_checkpoint: { exists: true } }));
   page.on("request", request => { if (api(request)) entries.set(request, { path: new URL(request.url()).pathname, startMs: since() }); });
   page.on("response", response => { const entry = entries.get(response.request()); if (entry) entry.status = response.status(); });
   page.on("requestfinished", request => { const entry = entries.get(request); if (entry) entry.endMs = since(); });

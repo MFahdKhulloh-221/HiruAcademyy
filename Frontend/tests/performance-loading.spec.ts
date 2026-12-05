@@ -6,7 +6,7 @@ import { dashboardFixture } from "./canonical-fixture";
 const latency = Number(process.env.HIRU_PERF_LATENCY ?? 250);
 if (![250, 400].includes(latency)) throw new Error("HIRU_PERF_LATENCY must be 250 or 400");
 const programs = ["n5", "n4", "n3", "n2", "n1"].map((code, index) => ({ id: index + 1, code, name: `JLPT ${code.toUpperCase()}`, family: "jlpt" }));
-const chapters = (programId: number) => [1, 2, 3].map(number => ({ id: programId * 100 + number, chapter_number: number, title: `Fixture ${programs[programId - 1].name} Chapter ${number}`, sort_order: number, access: "full", mini_checkpoint: { exists: true } }));
+const chapters = (programId: number) => [1, 2, 3].map(number => ({ id: programId * 100 + number, chapter_number: number, display_number: number, title: `Fixture ${programs[programId - 1].name} Chapter ${number}`, sort_order: number, access: "full", mini_checkpoint: { exists: true } }));
 type Entry = { path: string; method: string; startMs: number; responseMs?: number; endMs?: number; status?: number; error?: string };
 
 async function harness(page: Page, id: number, admin = false) {

@@ -6,7 +6,7 @@ async function setupStudentApiMocks(page: Page) {
   const user = { id: 901, name: "Sakura Tanaka", email: "sakura@example.test", whatsapp: "081234567890", role: "student", avatar_resolved_url: null as string | null };
   const items = Array.from({ length: 103 }, (_, index) => ({ id: 103 - index, type: "Akun", title: `Notification ${103 - index}`, body: "Notification body", cta_label: "Lihat Profil", path: "/profile", read: false }));
   const programs = ["n5", "n4", "n3"].map((code, index) => ({ id: index + 1, code, slug: code, name: `JLPT ${code.toUpperCase()}`, family: "jlpt" }));
-  const chapters = [1, 2].map(number => ({ id: number, chapter_number: number, title: `Chapter ${number}`, sort_order: number, access: "full", video_lessons: [], modules: [], flashcards: [], mini_checkpoint: { exists: false } }));
+  const chapters = [1, 2].map(number => ({ id: number, chapter_number: number, display_number: number, title: `Chapter ${number}`, sort_order: number, access: "full", video_lessons: [], modules: [], flashcards: [], mini_checkpoint: { exists: false } }));
   const access: LearningAccess = { learning: { n5: "full", n4: "full" }, replay_levels: ["n5", "n4"], source_grants: [{ plan_code: "sensei", program_code: "n5" }] };
 
   await page.context().addCookies([{ name: "XSRF-TOKEN", value: "test-token", url: "http://localhost:3000" }]);

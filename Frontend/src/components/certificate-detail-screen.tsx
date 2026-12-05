@@ -1,12 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/components/auth-provider";
 import { CertificateDocument } from "@/components/certificate-document";
 import { downloadCertificatePdf } from "@/lib/certificate-pdf";
 import { useLearningCatalog, useLearningRequest } from "@/components/learning-hooks";
-import { StudentBreadcrumb } from "@/components/student-breadcrumb";
 import { StudentNavigation } from "@/components/student-navigation";
 import { StudentTopbar } from "@/components/student-topbar";
 import { ApiError } from "@/lib/api";
@@ -104,7 +103,7 @@ export function StudentCertificateCenter({ level }: { level?: string }) {
   </section>;
 }
 
-function AchievementDetail({ achievementId }: { achievementId: number }) {
+function AchievementDetail({ achievementId, membership }: { achievementId: number; membership: ReturnType<typeof learningMembership> }) {
   const load = useCallback(async (signal: AbortSignal) => {
     try { return await studentAchievement(achievementId, signal); }
     catch (cause) {
@@ -114,7 +113,7 @@ function AchievementDetail({ achievementId }: { achievementId: number }) {
   }, [achievementId]);
   const request = useLearningRequest(load, `achievement:${achievementId}`);
   const achievement = request.data;
-  return <section className={styles.page}><h1>Detail Sertifikat</h1>{request.loading ? <p role="status">Memuat sertifikat…</p> : request.error ? <><p role="alert">{request.error}</p><button type="button" className={`button ${styles.link}`} onClick={request.retry}>Coba Lagi</button></> : achievement && <CertificatePreview achievement={achievement} />}<Link className={`button ${styles.link}`} href="/certificate">Kembali ke Sertifikat</Link></section>;
+  return <CertificateFrame membership={membership} label={achievement?.program_name_snapshot || "Detail Sertifikat"}><section className={styles.page}><h1>Detail Sertifikat</h1>{request.loading ? <p role="status">Memuat sertifikat…</p> : request.error ? <><p role="alert">{request.error}</p><button type="button" className={`button ${styles.link}`} onClick={request.retry}>Coba Lagi</button></> : achievement && <CertificatePreview achievement={achievement} />}</section></CertificateFrame>;
 }
 
 function CertificatePreview({ achievement, showDetail = false }: { achievement: Achievement; showDetail?: boolean }) {
@@ -144,5 +143,11 @@ function CertificatePreview({ achievement, showDetail = false }: { achievement: 
 export function CertificateDetailScreen({ level, achievementId }: { level?: string; achievementId?: number } = {}) {
   const catalog = useLearningCatalog();
   if (!catalog.data) return <main className="supporting-main">{catalog.error ? <><p role="alert">Daftar program belum berhasil dimuat.</p><button type="button" className={`button ${styles.link}`} onClick={catalog.retry}>Coba Lagi</button></> : <p role="status">Memuat…</p>}</main>;
-  return <div className="supporting-shell student-shell"><StudentNavigation membership={learningMembership(catalog.data.access)} /><div className="supporting-body"><StudentTopbar membership={learningMembership(catalog.data.access)} /><main className="supporting-main"><StudentBreadcrumb items={[{ label: "Sertifikat", href: "/certificate" }, { label: achievementId ? "Detail" : level?.toUpperCase() ?? "Daftar" }]} />{achievementId ? <AchievementDetail achievementId={achievementId} /> : <StudentCertificateCenter level={level} />}</main></div></div>;
+  const membership = learningMembership(catalog.data.access);
+  const label = catalog.data.programs.find(program => programSlug(program.code) === level)?.name ?? level?.toUpperCase() ?? "Detail Sertifikat";
+  return achievementId ? <AchievementDetail achievementId={achievementId} membership={membership} /> : <CertificateFrame membership={membership} label={label}><StudentCertificateCenter level={level} /></CertificateFrame>;
+}
+
+function CertificateFrame({ membership, label, children }: { membership: ReturnType<typeof learningMembership>; label: string; children: ReactNode }) {
+  return <div className="supporting-shell student-shell"><StudentNavigation membership={membership} /><div className="supporting-body"><StudentTopbar membership={membership} breadcrumbs={[{ label: "Sertifikat", href: `/certificate?membership=${membership}` }, { label }]} /><main className="supporting-main">{children}</main></div></div>;
 }

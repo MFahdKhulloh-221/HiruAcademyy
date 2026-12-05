@@ -10,10 +10,9 @@ import { LearningShell } from "@/components/learning-shell";
 import { loadChapterContext, useLearningCatalog, useLearningRequest } from "@/components/learning-hooks";
 import { MiniCheckpointScreen } from "@/components/mini-checkpoint-screen";
 import { ClassDetailScreen, ReplayPlayerScreen, ReplayScreen, ScheduleScreen } from "@/components/sensei-screens";
+import { JourneyShell } from "@/components/journey-shell";
 import { SenseiShell } from "@/components/sensei-shell";
 import { SenseiTryoutScreen } from "@/components/sensei-tryout-screen";
-import { StudentNavigation } from "@/components/student-navigation";
-import { StudentTopbar } from "@/components/student-topbar";
 import { learningMembership } from "@/lib/learning-api";
 
 type RouteKind = "dashboard" | "levels" | "journey" | "learning" | "video" | "grammar" | "kanji" | "flashcards" | "audio" | "reading" | "mini-checkpoint" | "checkpoint" | "tryout" | "schedule" | "class-detail" | "replay" | "replay-player" | "mini";
@@ -35,20 +34,17 @@ function AssessmentRoute({ kind, level, chapter }: { kind: "audio" | "reading" |
   const load = useCallback((signal: AbortSignal) => loadChapterContext(level, chapter, signal), [level, chapter]);
   const request = useLearningRequest(load, `${level}/${chapter}`);
   if (!request.data) return request.error ? <main className="learning-content"><p role="alert">{request.error}</p><button type="button" onClick={request.retry}>Coba Lagi</button></main> : <StudentLoading shell="learning" variant="assessment" label="Memuat…" />;
-  return <LearningShell membership={learningMembership(request.data.access)} level={level} chapter={chapter} current={kind === "audio" ? "audio" : "reading"} breadcrumbLabel={kind === "mini-checkpoint" ? "Mini Checkpoint" : kind === "audio" ? "Audio" : "Reading"}><ChapterAssessment context={request.data} level={level} chapterSlug={chapter} kind={kind === "mini-checkpoint" ? "mini" : kind} /></LearningShell>;
+  return <LearningShell membership={learningMembership(request.data.access)} level={level} programName={request.data.program.name} chapter={chapter} displayNumber={request.data.chapter.display_number} current={kind === "audio" ? "audio" : "reading"} breadcrumbLabel={kind === "mini-checkpoint" ? "Mini Checkpoint" : kind === "audio" ? "Audio" : "Reading"}><ChapterAssessment context={request.data} level={level} chapterSlug={chapter} kind={kind === "mini-checkpoint" ? "mini" : kind} /></LearningShell>;
 }
 
 function StudentServiceRoute({ kind }: { kind: RouteKind }) {
   const request = useLearningCatalog();
   if (!request.data) return request.error ? <main className="supporting-main"><p role="alert">{request.error}</p><button type="button" onClick={request.retry}>Coba Lagi</button></main> : <StudentLoading shell={(kind === "tryout" || kind === "checkpoint") ? "supporting" : "sensei"} variant={kind === "replay-player" ? "learning" : "cards"} label="Memuat…" />;
   const membership = learningMembership(request.data.access);
-  if (kind === "tryout" || kind === "checkpoint") return <div className="supporting-shell student-shell"><StudentNavigation membership={membership} /><div className="supporting-body"><StudentTopbar membership={membership} /><main className="supporting-main"><SenseiTryoutScreen membership={membership} kind={kind} /></main></div></div>;
-  const breadcrumbs = kind === "class-detail" ? [{ label: "Jadwal", href: `/schedule?membership=${membership}` }, { label: "Chapter 4" }] : kind === "replay-player" ? [{ label: "Replay", href: `/replay?membership=${membership}` }, { label: "Chapter 4" }] : undefined;
-  return <SenseiShell membership={membership} breadcrumbs={breadcrumbs}>
-    {kind === "schedule" && <ScheduleScreen />}
-    {kind === "class-detail" && <ClassDetailScreen />}
-    {kind === "replay" && <ReplayScreen />}
-    {kind === "replay-player" && <ReplayPlayerScreen />}
-    {kind === "mini" && <MiniCheckpointScreen membership={membership} resolvedCatalog={request.data} />}
-  </SenseiShell>;
+  if (kind === "tryout" || kind === "checkpoint") return <SenseiTryoutScreen membership={membership} kind={kind} />;
+  if (kind === "class-detail") return <ClassDetailScreen membership={membership} />;
+  if (kind === "replay-player") return <ReplayPlayerScreen membership={membership} />;
+  if (kind === "mini") return <MiniCheckpointScreen membership={membership} resolvedCatalog={request.data} />;
+  if (kind === "replay") return <JourneyShell membership={membership}><ReplayScreen /></JourneyShell>;
+  return <SenseiShell membership={membership}>{kind === "schedule" && <ScheduleScreen />}</SenseiShell>;
 }

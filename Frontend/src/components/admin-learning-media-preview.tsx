@@ -6,7 +6,7 @@ import { AdminJourneyHeader, AdminJourneyToolbar } from "@/components/admin-jour
 import { LuSearch } from "react-icons/lu";
 import { AdminMediaUpload, AdminVideoPreview } from "@/components/admin-media-upload";
 import { adminMediaUrl, validVideoReference } from "@/lib/admin-media";
-import { adminLearningContext, adminLearningDelete, adminLearningList, adminLearningSave, type AdminMedia } from "@/lib/admin-learning-api";
+import { adminChapterLabel, adminLearningContext, adminLearningDelete, adminLearningList, adminLearningSave, type AdminMedia } from "@/lib/admin-learning-api";
 import { AdminDataTable, AdminDialog, AdminFilterToolbar, AdminSection, AdminShell, AdminStatusBadge } from "@/components/admin-primitives";
 
 export const learningMediaContexts = ["DASAR", "N5", "N4", "N3", "N2", "N1", "SSW", "Interview"] as const;
@@ -71,7 +71,7 @@ export function AdminLearningMediaWorkspace({ kind, initialRows }: { kind: "Vide
     setRows(media.map(item => {
       const chapter = context.chapters.find(parent => parent.id === item.chapter_id);
       const program = context.programs.find(parent => parent.id === chapter?.program_id);
-      return { id: String(item.id), title: item.title, description: item.description ?? "", context: program?.code === "ssw-food" ? "SSW" : program?.code === "interview" ? "Interview" : program?.code.toUpperCase() ?? "", chapter: chapter?.title ?? "", chapterId: item.chapter_id, programId: chapter?.program_id, resolvedUrl: (item as AdminMedia & { video_url_resolved_url?: string; file_url_resolved_url?: string })[video ? "video_url_resolved_url" : "file_url_resolved_url"], type: video ? "Video" : item.module_type === "grammar" ? "Tata Bahasa" : item.module_type === "kanji" ? "Huruf/Kanji" : "Umum", file: null, filename: item.file_url ?? "", url: item.video_url ?? item.file_url ?? "", duration: "", order: String(item.sort_order), status: item.status === "published" ? "Published" : "Draft" };
+      return { id: String(item.id), title: item.title, description: item.description ?? "", context: program?.code === "ssw-food" ? "SSW" : program?.code === "interview" ? "Interview" : program?.code.toUpperCase() ?? "", chapter: chapter ? adminChapterLabel(chapter) : "", chapterId: item.chapter_id, programId: chapter?.program_id, resolvedUrl: (item as AdminMedia & { video_url_resolved_url?: string; file_url_resolved_url?: string })[video ? "video_url_resolved_url" : "file_url_resolved_url"], type: video ? "Video" : item.module_type === "grammar" ? "Tata Bahasa" : item.module_type === "kanji" ? "Huruf/Kanji" : "Umum", file: null, filename: item.file_url ?? "", url: item.video_url ?? item.file_url ?? "", duration: "", order: String(item.sort_order), status: item.status === "published" ? "Published" : "Draft" };
     }));
   }, [resource, video]);
   const [draft, setDraft] = useState<LearningMedia | null>(null);
@@ -90,6 +90,13 @@ export function AdminLearningMediaWorkspace({ kind, initialRows }: { kind: "Vide
   const closeView = useCallback(() => setView(null), []);
   const closeDelete = useCallback(() => setDeleting(null), []);
   const query = search.trim().toLowerCase();
+  const positions = new Map<string, number>();
+  const chapterCounts = new Map<number | undefined, number>();
+  for (const row of rows) {
+    const position = (chapterCounts.get(row.chapterId) ?? 0) + 1;
+    chapterCounts.set(row.chapterId, position);
+    positions.set(row.id, position);
+  }
   const visible = rows.filter((row) => (!program || String(row.programId) === program) && (!chapter || String(row.chapterId) === chapter) && (!status || row.status === status) && (!type || row.type === type) && [row.title, row.description, row.chapter, row.filename, row.context].some((value) => value.toLowerCase().includes(query))).sort((a, b) => Number(a.order) - Number(b.order));
   function edit(row: LearningMedia) { setError(""); setDraft({ ...row }); }
   async function persist(item: LearningMedia) {
@@ -130,7 +137,7 @@ export function AdminLearningMediaWorkspace({ kind, initialRows }: { kind: "Vide
       { key: "context", header: "Konteks", cell: (row) => `${row.context} • ${row.chapter}` },
       { key: "type", header: "Kategori Materi", cell: (row) => row.type === "Tata Bahasa" ? "Pola Kalimat (Tata Bahasa)" : row.type },
       { key: "file", header: video ? "Sumber" : "File PDF", cell: (row) => row.file?.name || row.filename || row.url },
-      ...(!video ? [{ key: "order", header: "Urutan", cell: (row: LearningMedia) => row.order }] : []),
+      ...(!video ? [{ key: "order", header: "Posisi di chapter", cell: (row: LearningMedia) => positions.get(row.id) }] : []),
       { key: "status", header: "Status", cell: (row) => <AdminStatusBadge status={row.status} /> },
     ]} actions={{ cell: (row) => <div className="admin-page-actions">
       <button type="button" className="button" aria-label={`Lihat ${row.title}`} onClick={() => setView({ ...row })}>Lihat</button>
@@ -143,7 +150,7 @@ export function AdminLearningMediaWorkspace({ kind, initialRows }: { kind: "Vide
         <label className="admin-field">Judul<input required placeholder={video ? "Contoh: Pola Kalimat Dasar Chapter 1" : "Contoh: Modul Tata Bahasa Chapter 1"} value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} /></label>
         <label className="admin-field">Deskripsi<textarea placeholder={video ? "Contoh: Penjelasan pola kalimat dasar beserta contoh penggunaannya." : "Contoh: Ringkasan tata bahasa dan latihan untuk Chapter 1."} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} /></label>
         <label className="admin-field">Program<select required value={draft.programId ?? ""} onChange={event => { const program = parents?.programs.find(item => item.id === Number(event.target.value)); setDraft({ ...draft, programId: program?.id, chapterId: undefined, chapter: "", context: program?.code.toUpperCase() ?? "" }); }}><option value="">Pilih program</option>{parents?.programs.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <label className="admin-field">Chapter<select required value={draft.chapterId ?? ""} onChange={event => { const chapter = parents?.chapters.find(item => item.id === Number(event.target.value)); const existing = video && rows.find(item => item.chapterId === chapter?.id); setDraft(existing ? { ...existing } : { ...draft, chapterId: chapter?.id, chapter: chapter?.title ?? "" }); }}><option value="">Pilih chapter</option>{parents?.chapters.filter(item => item.program_id === draft.programId).map(item => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+        <label className="admin-field">Chapter<select required value={draft.chapterId ?? ""} onChange={event => { const chapter = parents?.chapters.find(item => item.id === Number(event.target.value)); const existing = video && rows.find(item => item.chapterId === chapter?.id); setDraft(existing ? { ...existing } : { ...draft, chapterId: chapter?.id, chapter: chapter ? adminChapterLabel(chapter) : "" }); }}><option value="">Pilih chapter</option>{parents?.chapters.filter(item => item.program_id === draft.programId).map(item => <option key={item.id} value={item.id}>{adminChapterLabel(item)}</option>)}</select></label>
         {!video && <label className="admin-field">Kategori Materi<select value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value as LearningMedia["type"] })}><option value="Tata Bahasa">Pola Kalimat (Tata Bahasa)</option><option>Huruf/Kanji</option><option>Umum</option></select></label>}
         <AdminMediaUpload kind={video ? "video" : "pdf"} label={video ? "File video" : "File PDF (maksimal 5 MB)"} onBusyChange={setUploading} onError={setError} onUploaded={(url, resolvedUrl) => { setError(""); setDraft(current => current ? { ...current, url, resolvedUrl, file: null, filename: url.split("/").at(-1) ?? "" } : current); }} />
         {draft.file && <div className="admin-learning-media-file"><span>{draft.file.name} • {draft.file.size.toLocaleString("id-ID")} byte</span><button type="button" className="button" onClick={() => setDraft({ ...draft, file: null, filename: "" })}>Hapus file</button></div>}
