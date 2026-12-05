@@ -18,7 +18,7 @@
 .progress::-moz-progress-bar{background:#f48220;border-radius:999px}
 .primary{display:inline-flex;align-items:center;justify-content:center;gap:10px;max-width:100%;min-height:44px;padding:10px 16px;border:1px solid #f48220;border-radius:10px;background:#f48220;color:#5a2a00;font:inherit;font-size:12px;font-weight:800;line-height:1.5;text-align:center;text-decoration:none;cursor:pointer;box-sizing:border-box}
 .primary:disabled{opacity:.65;cursor:wait}
-.primary:hover:not(:disabled){background:#ff993f}
+.primary:hover:not(:disabled, [aria-disabled="true"]){background:var(--action-primary-hover);color:var(--action-primary-text)}
 .primary:focus-visible{outline:3px solid #954900;outline-offset:3px}
 .milestone{min-width:0;align-self:start;padding:24px;border:1px solid var(--line);border-radius:24px;background:#fff;overflow-wrap:anywhere}
 .milestoneHeading{display:flex;align-items:center;gap:12px;margin-bottom:20px}

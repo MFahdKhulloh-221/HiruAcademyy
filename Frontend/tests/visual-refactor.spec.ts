@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
     const current = new URL(page.url());
     const membership = current.searchParams.get("membership") ?? "lms";
     const programs = ["dasar", "n5", "n4", "n3", "n2", "n1"].map((code, index) => ({ id: index + 1, code, name: code === "dasar" ? "Dasar Bahasa Jepang" : `JLPT ${code.toUpperCase()}`, family: "jlpt" }));
-    const chapters = [1, 4].map(number => ({ id: number, chapter_number: number, title: `Chapter ${number}`, sort_order: number, access: "full", video_lessons: [], modules: [], flashcards: [], mini_checkpoint: { exists: false } }));
+    const chapters = [1, 4].map((number, index) => ({ id: number, chapter_number: number, display_number: index + 1, title: `Chapter ${number}`, sort_order: number, access: "full", video_lessons: [], modules: [], flashcards: [], mini_checkpoint: { exists: false } }));
     const access = { learning: Object.fromEntries(programs.map(item => [item.code, membership === "free" ? "preview" as const : "full" as const])), replay_levels: membership === "sensei" ? ["n5", "n4"] : [], source_grants: membership === "free" ? [] : [{ plan_code: membership, program_code: "n4" }] };
     const data = path === "/api/me" ? { id: 901, name: "Browser Student", email: "browser@example.test", whatsapp: "6281999000012", role: current.pathname.startsWith("/admin") ? "admin" : "student", account_status: "active" }
       : path === "/api/public/programs" ? programs

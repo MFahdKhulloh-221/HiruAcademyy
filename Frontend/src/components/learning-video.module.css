@@ -21,10 +21,10 @@
 .pending svg, .completed svg { flex-shrink: 0; width: 20px; height: 20px; margin-top: 2px; }
 .pending p { margin: 6px 0 0; font-size: 14px; line-height: 1.6; }
 .primary, .back { display: inline-flex; justify-content: center; align-items: center; gap: 10px; min-height: 44px; padding: 12px 18px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 650; text-decoration: none; line-height: 1.5; }
-.primary { margin-left: auto; border: 1px solid #F48220; background: #F48220; color: #5A2A00; cursor: pointer; }
+.primary { margin-left: auto; border: 1px solid var(--action-primary); background: var(--action-primary); color: var(--action-primary-text); cursor: pointer; }
 .back { justify-self: start; border: 1px solid #CBD5E1; background: white; color: #162C46; }
 .back:hover { background: #F48220; border-color: #F48220; color: #5A2A00; }
-.primary:hover:not(:disabled) { background: #954900; border-color: #954900; color: white; }
+.primary:hover:not(:disabled, [aria-disabled="true"]) { background: var(--action-primary-hover); border-color: var(--action-primary-hover); color: var(--action-primary-text); }
 .primary:disabled { opacity: .6; cursor: not-allowed; }
 .primary svg, .back svg { width: 18px; height: 18px; flex-shrink: 0; }
 .chapter { min-width: 0; border: 1px solid #E3E9F0; border-radius: 16px; background: white; position: sticky; top: 24px; overflow: hidden; }

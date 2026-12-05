@@ -82,6 +82,12 @@
 .admin-shell .admin-public-prototype .admin-page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .admin-shell .admin-public-prototype .button, .admin-shell .admin-dialog .button { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
 .admin-shell .admin-public-prototype .button:not(.button-primary), .admin-shell .admin-dialog .button:not(.button-primary) { background: #fff; color: var(--navy); }
+@media (hover: hover) {
+  .admin-shell :is(.admin-public-prototype, .admin-dialog) .button-secondary:hover:not(:disabled, [aria-disabled="true"], .disabled) {
+    background: var(--action-secondary-hover);
+    color: var(--navy);
+  }
+}
 .admin-shell .admin-public-prototype img { object-fit: cover; border-radius: 12px; }
 .admin-shell .admin-tabs[aria-label="Bank Soal"] { flex-wrap: wrap; overflow-x: visible; }
 .admin-shell .admin-dialog-content:has(> .admin-prototype-form) { display: block; min-width: 0; margin-top: 0; }
@@ -141,7 +147,7 @@
 .admin-shell .admin-dashboard .admin-data-table tbody tr:hover { background: #f8fafc; }
 .admin-shell .admin-dashboard .admin-status-badge { min-height: 28px; padding: 4px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .admin-shell .admin-dashboard .admin-detail-button { min-height: 44px; padding: 0 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff; color: var(--navy); font: inherit; font-size: 11px; font-weight: 700; white-space: nowrap; overflow-wrap: normal; word-break: normal; cursor: pointer; }
-.admin-shell .admin-dashboard .admin-detail-button:hover { border-color: var(--orange); background: #fff7ef; color: var(--orange-dark); }
+.admin-shell .admin-dashboard .admin-detail-button:hover:not(:disabled, [aria-disabled="true"]) { border-color: var(--action-primary); background: var(--action-secondary-hover); color: var(--navy); }
 @media (min-width: 640px) and (max-width: 1023px) { .admin-shell .admin-dashboard .admin-quick-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .admin-shell .admin-dashboard .admin-quick-actions a { transition: none; } .admin-shell .admin-dashboard .admin-quick-actions a:hover { transform: none; } }
 .admin-shell .admin-user-detail { display: grid; gap: 12px; margin: 0; }

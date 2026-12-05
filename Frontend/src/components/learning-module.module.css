@@ -25,11 +25,10 @@
   text-decoration: none;
   cursor: pointer;
 }
-.actions > button:not(:disabled) { background: #F48220; border-color: #F48220; color: #5A2A00; }
-.actions > a:hover { background: #F48220; border-color: #F48220; color: #5A2A00; }
-.actions > button:not(:disabled):hover { background: #954900; border-color: #954900; color: white; }
+.actions > button:not(:disabled) { background: var(--action-primary); border-color: var(--action-primary); color: var(--action-primary-text); }
+.actions > a:hover { background: var(--action-secondary-hover); color: var(--navy); }
+.actions > button:hover:not(:disabled, [aria-disabled="true"]) { background: var(--action-primary-hover); border-color: var(--action-primary-hover); color: var(--action-primary-text); }
 .actions > :is(a, button):focus-visible { outline: 3px solid #954900; outline-offset: 3px; }
 .actions > button:disabled { opacity: .6; cursor: default; }
 .actions > button[data-completed="true"] { background: #F48220; border-color: #F48220; color: #5A2A00; opacity: 1; }
-.actions > button[data-completed="true"]:hover { background: #954900; border-color: #954900; color: white; }
 @media (max-width: 639px) { .actions > :is(a, button) { width: 100%; } }

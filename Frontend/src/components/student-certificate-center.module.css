@@ -17,7 +17,7 @@
 .empty>p{max-width:430px;margin:0 0 26px}
 .primary,.secondary{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:12px 18px;border-radius:12px;font-size:14px;font-weight:700;line-height:1.4;text-decoration:none;cursor:pointer;text-align:center;max-width:100%;box-sizing:border-box}
 .primary{background:#ff7900;border:1px solid #ff7900;color:#142c49}
-.primary:hover:not(:disabled){background:#ff8e28}
+.primary:hover:not(:disabled, [aria-disabled="true"]){background:var(--action-primary-hover);color:var(--action-primary-text)}
 .secondary{background:#fff;border:1px solid #dbe2eb;color:#142c49}
 .secondary:hover:not(:disabled){background:#f5f7fb}
 .primary:focus-visible,.secondary:focus-visible,.page select:focus-visible,.page a:focus-visible{outline:3px solid #954900;outline-offset:3px}

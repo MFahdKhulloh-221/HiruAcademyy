@@ -37,7 +37,7 @@
 .choice > svg, .primaryChoice > svg { flex-shrink: 0; width: 22px; height: 22px; }
 .choice > svg:first-child { box-sizing: content-box; padding: 10px; background: #FFF3E8; color: #954900; border-radius: 10px; }
 .choice > svg:first-child { color: #F48220; background: #F1F3F5; }
-.primary, .primaryChoice { background: #F48220; border-color: #F48220; color: #5A2A00; }
+.primary, .primaryChoice { background: var(--action-primary); border-color: var(--action-primary); color: var(--action-primary-text); }
 .primary, .secondary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 18px; min-height: 44px; border: 1px solid #DEE4EC; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: 650; line-height: 1.5; }
 .primary { border-color: #F48220; }
 .secondary { background: white; color: #233044; }
@@ -103,7 +103,7 @@
 @media (hover: hover) {
   .secondary:hover, .choice:hover, .filters button:not([aria-pressed="true"]):hover { background: #F48220; border-color: #F48220; color: #5A2A00; }
   .choice:hover small { color: #5A2A00; }
-  .primary:hover, .primaryChoice:hover, .filters button[aria-pressed="true"]:hover { background: #954900; border-color: #954900; color: white; }
+  :is(.primary, .primaryChoice):hover:not(:disabled, [aria-disabled="true"]) { background: var(--action-primary-hover); border-color: var(--action-primary-hover); color: var(--action-primary-text); }
   .hard:hover:not(:disabled) { background: #FFF3E8; border-color: #EDC19C; }
   .easy:hover:not(:disabled) { background: #EAF6EE; border-color: #27834D; }
 }
