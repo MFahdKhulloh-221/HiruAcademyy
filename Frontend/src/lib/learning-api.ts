@@ -145,26 +145,31 @@ export async function studentFlashcards(signal?: AbortSignal) {
 export type LeaderboardScope = "all" | "lms" | "sensei";
 export type StudentLeaderboardEntry = {
   user_id: number; rank: number; name: string; avatar_url: string | null;
-  category: "free" | "lms" | "sensei"; weekly_xp: number; streak_days: number; is_current_user: boolean;
+  category: "free" | "lms" | "sensei"; total_xp: number; streak_days: number; is_current_user: boolean;
 };
 export type StudentLeaderboardData = {
-  scope: LeaderboardScope; week_start: string; week_end: string;
+  scope: LeaderboardScope;
   entries: StudentLeaderboardEntry[]; self: StudentLeaderboardEntry | null;
 };
 export type StudentGamificationData = {
-  streak_days: number; weekly_xp: number;
+  streak_days: number; total_xp: number;
   challenge: {
     active_days: number; target_days: 5; total_days: 7; starts_on: string; ends_on: string;
     status: "active" | "achieved" | "expired"; badge: "Pemula Konsisten" | null;
   };
 };
 export async function studentLeaderboard(scope: LeaderboardScope, signal?: AbortSignal) {
-  return (await apiRequest<{ data: StudentLeaderboardData }>(`/api/student/leaderboard?scope=${scope}`, { signal })).data;
+  const { data } = await apiRequest<{ data: StudentLeaderboardData | null }>(`/api/student/leaderboard?scope=${scope}`, { signal });
+  const validEntry = (row: StudentLeaderboardEntry | null) => row != null && Number.isSafeInteger(row.rank) && row.rank > 0 && Number.isSafeInteger(row.total_xp) && row.total_xp >= 0;
+  if (!data || !Array.isArray(data.entries) || !data.entries.every(validEntry) || (data.self !== null && !validEntry(data.self))) {
+    throw new Error("Data leaderboard belum tersedia. Silakan coba lagi.");
+  }
+  return data;
 }
 export async function studentGamification(signal?: AbortSignal) {
   const { data } = await apiRequest<{ data: StudentGamificationData | null }>("/api/student/gamification", { signal });
   const challenge = data?.challenge;
-  if (!data || !challenge || ![data.weekly_xp, data.streak_days, challenge.active_days].every(value => Number.isSafeInteger(value) && value >= 0) ||
+  if (!data || !challenge || ![data.total_xp, data.streak_days, challenge.active_days].every(value => Number.isSafeInteger(value) && value >= 0) ||
     challenge.target_days !== 5 || challenge.total_days !== 7 || challenge.active_days > challenge.total_days ||
     ![challenge.starts_on, challenge.ends_on].every(value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) ||
     !["active", "achieved", "expired"].includes(challenge.status)) {

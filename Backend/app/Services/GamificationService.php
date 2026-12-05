@@ -9,6 +9,7 @@ use App\Models\LearningAttempt;
 use App\Models\TryOutAttempt;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class GamificationService
@@ -114,12 +115,13 @@ class GamificationService
         return [$start, $start->addWeek()];
     }
 
-    private function weeklyXp(): array
+    private function rewardTotals(CarbonImmutable $start, CarbonImmutable $end, ?int $userId = null): Collection
     {
-        [$start, $end] = $this->week();
-
-        return DB::table('gamification_rewards')->where('activity_on', '>=', $start->toDateString())->where('activity_on', '<', $end->toDateString())
-            ->groupBy('user_id')->selectRaw('user_id, SUM(xp) AS xp')->pluck('xp', 'user_id')->all();
+        return DB::table('gamification_rewards')
+            ->when($userId !== null, fn ($query) => $query->where('user_id', $userId))
+            ->groupBy('user_id')
+            ->selectRaw('user_id, SUM(xp) AS total_xp, SUM(CASE WHEN activity_on >= ? AND activity_on < ? THEN xp ELSE 0 END) AS weekly_xp', [$start->toDateString(), $end->toDateString()])
+            ->get()->keyBy('user_id');
     }
 
     public function summary(User $user): array
@@ -130,7 +132,10 @@ class GamificationService
         $active = count(array_filter(array_keys($days), fn ($day) => $day >= $start->toDateString() && $day <= $end->toDateString()));
         $achieved = $active >= 5;
 
-        return ['streak_days' => $this->streakFromDays($days), 'weekly_xp' => (int) ($this->weeklyXp()[$user->id] ?? 0), 'challenge' => [
+        [$weekStart, $weekEnd] = $this->week();
+        $totals = $this->rewardTotals($weekStart, $weekEnd, $user->id)->get($user->id);
+
+        return ['streak_days' => $this->streakFromDays($days), 'total_xp' => (int) ($totals->total_xp ?? 0), 'weekly_xp' => (int) ($totals->weekly_xp ?? 0), 'challenge' => [
             'active_days' => $active, 'target_days' => 5, 'total_days' => 7,
             'starts_on' => $start->toDateString(), 'ends_on' => $end->toDateString(),
             'status' => $achieved ? 'achieved' : (now('Asia/Jakarta')->toDateString() > $end->toDateString() ? 'expired' : 'active'),
@@ -148,10 +153,11 @@ class GamificationService
                 $categories[$grant->user_id] = $grant->plan_code;
             }
         }
-        $xp = $this->weeklyXp();
+        [$start, $end] = $this->week();
+        $totals = $this->rewardTotals($start, $end);
         $users = User::where('role', 'student')->where('account_status', 'active')->get(['id', 'name', 'avatar'])->filter(fn ($user) => $scope === 'all' || ($categories[$user->id] ?? 'free') === $scope)
-            ->sort(function ($a, $b) use ($xp) {
-                return ((int) ($xp[$b->id] ?? 0) <=> (int) ($xp[$a->id] ?? 0)) ?: ($a->id <=> $b->id);
+            ->sort(function ($a, $b) use ($totals) {
+                return ((int) ($totals[$b->id]->total_xp ?? 0) <=> (int) ($totals[$a->id]->total_xp ?? 0)) ?: ($a->id <=> $b->id);
             })->values();
         $selected = $users->take(20);
         $selfIndex = $users->search(fn ($user) => $user->id === $current->id);
@@ -168,14 +174,14 @@ class GamificationService
                 $name = 'Student '.$user->id;
             }
             $row = ['user_id' => $user->id, 'rank' => $rank, 'name' => $name, 'avatar_url' => app(MediaService::class)->url($user->avatar),
-                'category' => $categories[$user->id] ?? 'free', 'weekly_xp' => (int) ($xp[$user->id] ?? 0),
+                'category' => $categories[$user->id] ?? 'free', 'total_xp' => (int) ($totals[$user->id]->total_xp ?? 0),
+                'weekly_xp' => (int) ($totals[$user->id]->weekly_xp ?? 0),
                 'streak_days' => $this->streakFromDays($days[$user->id] ?? []), 'is_current_user' => $user->id === $current->id];
             if ($row['is_current_user']) {
                 $self = $row;
             }
             $rows[] = $row;
         }
-        [$start, $end] = $this->week();
 
         return ['scope' => $scope, 'week_start' => $start->toIso8601String(), 'week_end' => $end->toIso8601String(), 'entries' => $rows, 'self' => $self];
     }

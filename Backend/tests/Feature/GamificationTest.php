@@ -67,7 +67,7 @@ class GamificationTest extends TestCase
         $this->assertDatabaseHas('gamification_rewards', ['reward_key' => 'tryout:1', 'xp' => 20]);
         $this->getJson('/api/student/gamification')->assertOk()->assertJsonPath('data.weekly_xp', 80)->assertJsonPath('data.streak_days', 0);
         CarbonImmutable::setTestNow('2026-10-11T17:00:00Z');
-        $this->getJson('/api/student/gamification')->assertJsonPath('data.weekly_xp', 0);
+        $this->getJson('/api/student/gamification')->assertJsonPath('data.weekly_xp', 0)->assertJsonPath('data.total_xp', 80);
         $this->reward('module:1', 10);
         $this->reward('chapter:1', 30);
         $this->reward('exercise:audio:1', 20);
@@ -75,8 +75,8 @@ class GamificationTest extends TestCase
         $this->assertSame(80, (int) DB::table('gamification_rewards')->sum('xp'));
         $this->assertSame(1, DB::table('gamification_days')->count());
         $this->reward('exercise:audio:2', 20);
-        $this->getJson('/api/student/gamification')->assertJsonPath('data.weekly_xp', 20);
-        $this->getJson('/api/student/leaderboard')->assertJsonPath('data.week_start', '2026-10-12T00:00:00+07:00')->assertJsonPath('data.week_end', '2026-10-19T00:00:00+07:00')->assertJsonPath('data.self.weekly_xp', 20);
+        $this->getJson('/api/student/gamification')->assertJsonPath('data.weekly_xp', 20)->assertJsonPath('data.total_xp', 100);
+        $this->getJson('/api/student/leaderboard')->assertJsonPath('data.week_start', '2026-10-12T00:00:00+07:00')->assertJsonPath('data.week_end', '2026-10-19T00:00:00+07:00')->assertJsonPath('data.self.weekly_xp', 20)->assertJsonPath('data.self.total_xp', 100);
     }
 
     public function test_legacy_dated_rewards_deduplicate_without_backfilling_capped_xp(): void
@@ -177,6 +177,8 @@ class GamificationTest extends TestCase
         AccessGrant::create(array_replace($grant, ['user_id' => $others[1]->id, 'plan_code' => 'sensei', 'ends_at' => '2026-10-08']));
         $response = $this->getJson('/api/student/leaderboard?scope=all')->assertOk()->assertJsonCount(21, 'data.entries')->assertJsonPath('data.self.rank', 23)->assertJsonPath('data.self.category', 'sensei')->assertJsonPath('data.self.name', 'Student '.$this->student->id)->assertJsonPath('data.self.avatar_url', null);
         $this->assertSame($others[0]->id, $response->json('data.entries.0.user_id'));
+        DB::table('gamification_rewards')->insert(['user_id' => $others[1]->id, 'reward_key' => 'chapter:1', 'activity_on' => '2026-09-01', 'xp' => 30, 'created_at' => '2026-09-01 00:00:00']);
+        $this->getJson('/api/student/leaderboard?scope=all')->assertOk()->assertJsonPath('data.entries.0.user_id', $others[1]->id)->assertJsonPath('data.entries.0.total_xp', 40)->assertJsonPath('data.entries.1.user_id', $others[0]->id);
         $this->assertStringNotContainsString('email', $response->getContent());
         $this->assertStringNotContainsString('whatsapp', $response->getContent());
         $this->getJson('/api/student/leaderboard?scope=lms')->assertJsonCount(1, 'data.entries')->assertJsonPath('data.self', null);
