@@ -2517,20 +2517,9 @@ function AnnouncementEditor({ id }: { id: string | null }) {
   }
 
   return (
-    <AdminShell current="/admin/pengumuman">
+    <AdminShell current="/admin/pengumuman" breadcrumbs={[{ label: "Admin", href: "/admin" }, { label: "Pengumuman", href: "/admin/pengumuman" }, { label: item.title || "Pengumuman Baru" }]}>
       <main className="admin-page website-studio-page">
-        <AdminBreadcrumb
-          items={[
-            { label: "Admin", href: "/admin" },
-            { label: "Pengumuman", href: "/admin/pengumuman" },
-            { label: item.title || "Pengumuman Baru" },
-          ]}
-        />
-
         <div className="editor-top-nav">
-          <Link className="back-link" href="/admin/pengumuman">
-            ← Kembali ke Hub Pengumuman
-          </Link>
           <div className="publication-actions">
             <span className="cms-pill">Status: {item.status}</span>
             <button
