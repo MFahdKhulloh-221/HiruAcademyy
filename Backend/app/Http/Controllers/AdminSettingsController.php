@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\PlacementService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +20,7 @@ class AdminSettingsController extends Controller
 
     public function index(): JsonResponse
     {
-        return response()->json(['data' => DB::table('admin_settings')->get()->mapWithKeys(fn ($row) => [$row->section => json_decode($row->value, true)])]);
+        return response()->json(['data' => DB::table('admin_settings')->where('section', '!=', PlacementService::PAUSE_SECTION)->get()->mapWithKeys(fn ($row) => [$row->section => json_decode($row->value, true)])]);
     }
 
     public function update(Request $request): JsonResponse

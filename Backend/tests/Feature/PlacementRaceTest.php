@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\PlacementAttempt;
+use App\Models\PlacementConfig;
 use App\Services\PlacementService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -99,6 +100,21 @@ $session = new Illuminate\Session\Store('placement_race', new Illuminate\Session
 $session->start();
 $session->put('placement_owner', $f['owner']);
 App\Support\DatabaseSafety::assertTarget(true);
+if (getenv('RACE_OPERATION') === 'start') {
+    $request = Illuminate\Http\Request::create('/', 'POST', ['name' => 'Race', 'whatsapp' => '08123456789', 'target' => 'N5', 'privacy' => true, 'whatsappConsent' => true]);
+    $request->setLaravelSession($session);
+    Illuminate\Support\Facades\DB::beginTransaction();
+    try {
+        app(App\Services\PlacementService::class)->start($request);
+        $status = 91;
+    } catch (Illuminate\Validation\ValidationException $exception) {
+        echo json_encode($exception->errors(), JSON_THROW_ON_ERROR);
+        $status = 0;
+    } finally {
+        Illuminate\Support\Facades\DB::rollBack();
+    }
+    exit($status);
+}
 $request = Illuminate\Http\Request::create('/', 'POST', ['answers' => $answers, 'revision' => (int) getenv('RACE_REVISION')]);
 $request->setLaravelSession($session);
 $request->setUserResolver(fn () => null);
@@ -176,6 +192,49 @@ PHP;
                     $worker->stop();
                 }
             }
+        }
+    }
+
+    public function test_start_waits_for_pending_pause_and_uses_committed_state(): void
+    {
+        $service = app(PlacementService::class);
+        $pauseRow = DB::table('admin_settings')->where('section', PlacementService::PAUSE_SECTION);
+        $this->assertFalse($pauseRow->exists());
+        $config = PlacementConfig::create(['title' => 'Race', 'intro_heading' => 'Race', 'duration_minutes' => 7, 'description' => 'Race']);
+        $name = 'placement_'.bin2hex(random_bytes(8));
+        $worker = $this->worker(['owner' => bin2hex(random_bytes(32))], 'start', [], $name);
+        try {
+            for ($i = 0; $i < 15; $i++) {
+                $config->questions()->create(['prompt' => 'Question', 'options' => ['A' => 'Yes', 'B' => 'No', 'C' => 'Maybe', 'D' => 'Never'], 'correct_option' => 'A', 'category' => 'Bunpou', 'status' => 'published']);
+            }
+            $this->assertSame('active', $service->publicPayload()['publication']['status']);
+            DB::beginTransaction();
+            $service->setPause((string) $config->id, true);
+            $worker->start();
+            $deadline = microtime(true) + 12;
+            do {
+                DB::select('SELECT pg_stat_clear_snapshot()');
+                $blocked = DB::selectOne("SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND application_name = ? AND wait_event_type = 'Lock'", [$name]);
+                if ($blocked) {
+                    break;
+                }
+                $this->assertTrue($worker->isRunning(), 'Start worker exited before config row lock.');
+                usleep(20000);
+            } while (microtime(true) < $deadline);
+            $this->assertNotNull($blocked);
+            DB::commit();
+            $this->assertSame(0, $worker->wait(), $worker->getErrorOutput());
+            $this->assertStringContainsString('dijeda', json_decode($worker->getOutput(), true, 512, JSON_THROW_ON_ERROR)['availability'][0]);
+            $this->assertFalse(PlacementAttempt::where('placement_config_id', $config->id)->exists());
+        } finally {
+            while (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            if ($worker->isRunning()) {
+                $worker->stop();
+            }
+            $pauseRow->delete();
+            $config->delete();
         }
     }
 

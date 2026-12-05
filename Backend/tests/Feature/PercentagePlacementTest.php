@@ -36,24 +36,38 @@ class PercentagePlacementTest extends TestCase
 
     private function start(): array
     {
-        return $this->postJson('/api/placement/attempts', ['name' => 'Test', 'whatsapp' => '+6281234567890', 'target' => 'N3', 'privacy' => true])->assertCreated()->json('data');
+        return $this->postJson('/api/placement/attempts', $this->applicant())->assertCreated()->json('data');
+    }
+
+    private function applicant(): array
+    {
+        return ['name' => 'Test', 'whatsapp' => '+6281234567890', 'target' => 'N3', 'privacy' => true, 'whatsappConsent' => true];
     }
 
     public function test_readiness_and_unrestricted_admin_bank(): void
     {
+        $this->config(16); // Older, ready config cannot mask latest config.
         $config = $this->config(14);
-        $this->getJson('/api/placement')->assertOk()->assertJsonPath('data.is_ready', false)->assertJsonPath('data.question_count', 14);
-        $this->postJson('/api/placement/attempts', ['name' => 'Test', 'whatsapp' => '+6281234567890', 'target' => 'N3', 'privacy' => true])->assertUnprocessable();
+        $config->update(['status' => 'draft']);
         $service = app(PlacementService::class);
-        $question = $config->questions()->first();
-        $copy = $question->replicate();
-        $copy->save();
+        $copy = $config->questions()->firstOrFail()->replicate();
+        $copy->fill(['category' => 'Choukai', 'audio_url' => null])->save();
+        $this->getJson('/api/placement')->assertOk()->assertJsonPath('data.id', $config->id)->assertJsonPath('data.is_ready', false)
+            ->assertJsonPath('data.publication', ['status' => 'unavailable', 'valid_question_count' => 14, 'minimum_questions' => 15, 'reason' => 'insufficient_questions', 'can_reactivate' => false]);
+        $this->postJson('/api/placement/attempts', $this->applicant())->assertUnprocessable()->assertJsonValidationErrors('availability');
+        $service->save('placement-configs', ['status' => 'published', 'title' => 'Updated'], $config);
+        $service->save('placement-configs', ['status' => 'draft'], $config);
+        $service->save('placement-questions', ['audio_url' => 'placement/listening.mp3'], $copy);
         $this->getJson('/api/placement')->assertOk()->assertJsonPath('data.is_ready', true)->assertJsonPath('data.question_count', 15);
-        $service->save('placement-configs', ['status' => 'published'], $config);
-        $service->save('placement-questions', ['status' => 'draft'], $copy);
-        $this->getJson('/api/placement')->assertOk()->assertJsonPath('data.is_ready', false);
+        $attempt = $this->start();
+        $this->assertSame($config->id, $attempt['placement_config_id']);
+        $this->assertCount(15, $attempt['questions']);
+        $config->update(['intro_heading' => ' ']);
+        $this->getJson('/api/placement')->assertOk()->assertJsonPath('data.publication.reason', 'invalid_config');
+        $this->postJson('/api/placement/attempts', $this->applicant())->assertUnprocessable()->assertJsonValidationErrors('availability');
+        $service->save('placement-configs', ['intro_heading' => 'Repaired'], $config);
         $service->delete($copy);
-        $this->assertSame(14, $config->questions()->count());
+        $this->getJson('/api/placement')->assertOk()->assertJsonPath('data.is_ready', false)->assertJsonPath('data.publication.valid_question_count', 14);
     }
 
     public function test_questions_without_level_are_ready_and_keep_percentage_recommendation(): void
@@ -83,7 +97,7 @@ class PercentagePlacementTest extends TestCase
             $url = '/api/placement/attempts/'.$attempt['id'];
             $result = $this->postJson($url.'/submit', ['answers' => $answers, 'revision' => 0])->assertOk()->assertJsonPath('data.result.recommendation_level', $level)->assertJsonPath('data.result.total', $total)->assertJsonPath('data.result.estimation_label', 'Estimasi Level JLPT')->json('data');
             $this->assertEqualsWithDelta($percentage, $result['result']['percentage'], 0.00000001);
-            $this->postJson($url.'/submit', ['answers' => [], 'revision' => 0])->assertOk()->assertJsonPath('data', fn ($actual) => $actual == $result);
+            $this->postJson($url.'/submit', ['answers' => [], 'revision' => 0])->assertOk()->assertJsonPath('data.result', $result['result'])->assertJsonPath('data.completed_at', $result['completed_at']);
         }
     }
 
@@ -113,6 +127,47 @@ class PercentagePlacementTest extends TestCase
         } finally {
             $this->travelBack();
         }
+    }
+
+    public function test_manual_pause_blocks_only_new_attempts_and_persists_across_saves(): void
+    {
+        $older = $this->config(0);
+        $config = $this->config(16);
+        $admin = User::create(array_diff_key(User::factory()->raw(), ['status' => true]));
+        $admin->forceFill(['role' => 'admin', 'account_status' => 'active'])->save();
+        $student = User::create(array_diff_key(User::factory()->raw(), ['status' => true]));
+        $student->forceFill(['role' => 'student', 'account_status' => 'active'])->save();
+        $attempt = $this->actingAs($student)->start();
+        $url = '/api/placement/attempts/'.$attempt['id'];
+        $settings = '/api/admin/placement-configs/'.$config->id;
+        $pause = $settings.'/availability';
+        $question = $config->questions()->firstOrFail();
+        $answer = [$question->id => 'B'];
+        $this->patchJson($pause, ['paused' => true])->assertForbidden();
+        $this->actingAs($admin)->patchJson($pause, ['paused' => 1])->assertUnprocessable()->assertJsonValidationErrors('paused');
+        $this->patchJson('/api/admin/placement-configs/'.$older->id.'/availability', ['paused' => true])->assertConflict();
+        $this->patchJson($pause, ['paused' => true])->assertOk()->assertJsonPath('data.publication.status', 'paused');
+        $this->getJson('/api/admin/settings')->assertOk()->assertJsonMissingPath('data.'.PlacementService::PAUSE_SECTION);
+        $this->patchJson('/api/admin/settings', ['section' => PlacementService::PAUSE_SECTION, 'value' => ['paused' => false]])->assertUnprocessable();
+        $this->patchJson($settings, ['title' => 'Saved while paused', 'duration_minutes' => 9])->assertOk()->assertJsonPath('data.publication.status', 'paused');
+        $this->patchJson('/api/admin/placement-questions/'.$question->id, ['status' => 'draft', 'correct_option' => 'A'])->assertOk();
+        $this->getJson('/api/placement')->assertOk()->assertJsonPath('data.is_ready', false)->assertJsonPath('data.publication.valid_question_count', 15);
+        $this->actingAs($student)->getJson('/api/placement/attempts/current')->assertOk()->assertJsonPath('data.id', $attempt['id']);
+        $this->assertSame($attempt['id'], $this->start()['id']);
+        $this->getJson($url)->assertOk()->assertJsonPath('data.expires_at', $attempt['expires_at'])->assertJsonCount(16, 'data.questions')->assertJsonMissingPath('data.questions.0.correct_option');
+        $this->putJson($url.'/answers', ['answers' => $answer, 'revision' => 0])->assertOk()->assertJsonPath('data.revision', 1);
+        $this->putJson($url.'/answers', ['answers' => [], 'revision' => 0])->assertConflict();
+        $result = $this->postJson($url.'/submit', ['answers' => $answer, 'revision' => 1])->assertOk()->assertJsonPath('data.result.correct', 1)->assertJsonPath('data.result.total', 16)->json('data.result');
+        $this->postJson($url.'/submit', ['answers' => [], 'revision' => 0])->assertOk()->assertJsonPath('data.result', $result);
+        $this->postJson('/api/placement/attempts', $this->applicant())->assertUnprocessable()->assertJsonValidationErrors('availability');
+        $second = $config->questions()->where('status', 'published')->firstOrFail();
+        $this->actingAs($admin)->patchJson('/api/admin/placement-questions/'.$second->id, ['status' => 'draft'])->assertOk();
+        $this->patchJson($pause, ['paused' => false])->assertUnprocessable()->assertJsonValidationErrors('availability');
+        $this->getJson('/api/placement')->assertOk()->assertJsonPath('data.publication.can_reactivate', false);
+        $this->patchJson('/api/admin/placement-questions/'.$second->id, ['status' => 'published'])->assertOk();
+        $this->getJson('/api/placement')->assertOk()->assertJsonPath('data.publication.can_reactivate', true);
+        $this->patchJson($pause, ['paused' => false])->assertOk()->assertJsonPath('data.publication.status', 'active');
+        $this->assertCount(15, $this->actingAs($student)->start()['questions']);
     }
 
     public function test_preview_uses_same_bank_and_scoring(): void

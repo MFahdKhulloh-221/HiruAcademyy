@@ -29,15 +29,19 @@ export type PlacementLead = {
 
 export type PlacementAvailability = Partial<Record<PlacementLevel, Partial<Record<"Bunpou" | "Moji・Goi" | "Dokkai" | "Choukai", { valid: number; required: number }>>>>;
 
-type Config = { availability?: PlacementAvailability; id: number; title: string; intro_heading: string; duration_minutes: number; question_count?: PlacementQuestionCount; scoring_version?: "percentage-v1"; description: string; status: string; recommendation_rules?: RecommendationRule[] };
+type PlacementPublication = { status: "active" | "unavailable" | "paused"; valid_question_count: number; minimum_questions: number; reason: "missing_config" | "invalid_config" | "insufficient_questions" | "manual_pause" | null; can_reactivate: boolean };
+type Config = { availability?: PlacementAvailability; publication?: PlacementPublication; id: number; title: string; intro_heading: string; duration_minutes: number; question_count?: PlacementQuestionCount; scoring_version?: "percentage-v1"; description: string; status: string; recommendation_rules?: RecommendationRule[] };
 type Question = { id: number; placement_config_id: number; prompt: string; options: Record<string, string>; correct_option: string; category: string; level: PlacementLevel | null; passage: string | null; explanation: string | null; status: string; sort_order: number; image_url: string | null; audio_url: string | null };
 export async function loadAdminPlacement(signal?: AbortSignal) {
   const [configs, questions] = await Promise.all([apiRequest<{ data: Config[] }>("/api/admin/placement-configs", { signal }), apiRequest<{ data: Question[] }>("/api/admin/placement-questions", { signal })]);
   const config = configs.data.at(-1);
   return { config, questions: questions.data.filter(question => question.placement_config_id === config?.id), settings: { title: config?.title ?? "", introHeading: config?.intro_heading ?? "", minutes: config ? String(config.duration_minutes) : "7", description: config?.description ?? "", questionCount: config?.question_count ?? 0, scoringVersion: config?.scoring_version ?? "percentage-v1" } satisfies PlacementSettings, rules: config?.recommendation_rules ?? [] };
 }
-export async function saveAdminPlacement(settings: PlacementSettings, id: number | undefined, published: boolean, rules?: RecommendationRule[]) {
-  return (await apiRequest<{ data: Config }>(`/api/admin/placement-configs${id ? `/${id}` : ""}`, { method: id ? "PATCH" : "POST", body: JSON.stringify({ title: settings.title, intro_heading: settings.introHeading, duration_minutes: Number(settings.minutes), description: settings.description, status: published ? "published" : "draft", ...(rules !== undefined ? { recommendation_rules: rules } : {}) }) })).data;
+export async function saveAdminPlacement(settings: PlacementSettings, id: number | undefined, rules?: RecommendationRule[]) {
+  return (await apiRequest<{ data: Config }>(`/api/admin/placement-configs${id ? `/${id}` : ""}`, { method: id ? "PATCH" : "POST", body: JSON.stringify({ title: settings.title, intro_heading: settings.introHeading, duration_minutes: Number(settings.minutes), description: settings.description, ...(rules !== undefined ? { recommendation_rules: rules } : {}) }) })).data;
+}
+export async function setAdminPlacementPaused(id: number, paused: boolean) {
+  return (await apiRequest<{ data: Config }>(`/api/admin/placement-configs/${id}/availability`, { method: "PATCH", body: JSON.stringify({ paused }) })).data;
 }
 export async function startAdminPlacementPreview(configId: number) {
   return (await apiRequest<{ data: { id: number } }>(`/api/admin/placement-configs/${configId}/preview`, { method: "POST", body: JSON.stringify({}) })).data;

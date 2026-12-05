@@ -154,25 +154,23 @@ class PlacementTest extends TestCase
         }
     }
 
-    public function test_admin_crud_publishing_and_last_question_guard(): void
+    public function test_admin_crud_tracks_automatic_availability(): void
     {
         $this->actingAs($this->admin);
         $base = '/api/admin/placement-configs';
         $config = $this->postJson($base, $this->configInput())->assertCreated()->assertJsonPath('data.status', 'draft')->json('data');
         $this->getJson($base)->assertOk()->assertJsonFragment(['id' => $config['id']]);
         $this->getJson($base.'/'.$config['id'])->assertOk()->assertJsonPath('data', fn ($actual) => $actual == $config);
-        $this->patchJson($base.'/'.$config['id'], ['status' => 'published'])->assertUnprocessable();
+        $this->patchJson($base.'/'.$config['id'], ['status' => 'published'])->assertOk()->assertJsonPath('data.publication.status', 'unavailable');
         $qbase = '/api/admin/placement-questions';
         $question = $this->postJson($qbase, $this->questionInput($config['id']))->assertCreated()->assertJsonPath('data.correct_option', 'B')->json('data');
         $this->getJson($qbase)->assertOk()->assertJsonFragment(['id' => $question['id']]);
         $this->getJson($qbase.'/'.$question['id'])->assertOk()->assertJsonPath('data.explanation', 'Hidden explanation');
         $this->patchJson($qbase.'/'.$question['id'], ['options' => ['A' => 'Changed', 'B' => 'Second', 'C' => 'Third', 'D' => 'Fourth']])->assertOk()->assertJsonPath('data.options.A', 'Changed');
-        $this->patchJson($base.'/'.$config['id'], ['status' => 'published'])->assertUnprocessable()->assertJsonValidationErrors('availability');
         $this->bank(PlacementConfig::findOrFail($config['id']), $question['id']);
-        $this->patchJson($base.'/'.$config['id'], ['title' => 'Changed', 'status' => 'published'])->assertOk()->assertJsonPath('data.availability.N5.Bunpou', ['valid' => 3, 'required' => 3]);
-        $this->patchJson($qbase.'/'.$question['id'], ['status' => 'draft'])->assertUnprocessable();
-        $this->deleteJson($qbase.'/'.$question['id'])->assertUnprocessable();
-        $this->patchJson($base.'/'.$config['id'], ['status' => 'draft'])->assertOk();
+        $this->patchJson($base.'/'.$config['id'], ['title' => 'Changed', 'status' => 'draft'])->assertOk()
+            ->assertJsonPath('data.availability.N5.Bunpou', ['valid' => 3, 'required' => 0])->assertJsonPath('data.publication.status', 'active');
+        $this->patchJson($qbase.'/'.$question['id'], ['status' => 'draft'])->assertOk();
         $this->deleteJson($qbase.'/'.$question['id'])->assertNoContent();
         $this->deleteJson($base.'/'.$config['id'])->assertNoContent();
         foreach ([$base, $qbase] as $url) {
@@ -215,15 +213,15 @@ class PlacementTest extends TestCase
         }
     }
 
-    public function test_public_only_published_and_sanitized(): void
+    public function test_public_reports_missing_config_and_keeps_payload_sanitized(): void
     {
-        $this->getJson('/api/placement')->assertNotFound();
+        $this->getJson('/api/placement')->assertOk()->assertJsonPath('data.id', null)->assertJsonPath('data.publication.reason', 'missing_config');
+        $this->postJson('/api/placement/attempts', $this->applicant())->assertUnprocessable()->assertJsonValidationErrors('availability');
         $config = $this->published();
-        app(PlacementService::class)->save('placement-configs', $this->configInput());
         $response = $this->getJson('/api/placement')->assertOk()->assertJsonPath('data.id', $config->id);
         $this->assertSame([], $response->json('data.questions'));
-        $response->assertJsonPath('data.adaptive', true)->assertJsonPath('data.question_count', 12)->assertJsonPath('data.question_limit', 12)->assertJsonPath('data.is_ready', true);
-        $this->assertSame(['id', 'title', 'intro_heading', 'duration_minutes', 'description', 'question_count', 'adaptive', 'question_limit', 'is_ready', 'questions'], array_keys($response->json('data')));
+        $response->assertJsonPath('data.adaptive', false)->assertJsonPath('data.question_count', 60)->assertJsonPath('data.question_limit', 60)->assertJsonPath('data.is_ready', true);
+        $this->assertSame(['id', 'title', 'intro_heading', 'duration_minutes', 'description', 'question_count', 'adaptive', 'question_limit', 'is_ready', 'questions', 'publication'], array_keys($response->json('data')));
         $this->assertNoSecrets($response->json());
         $question = $config->questions()->firstOrFail();
         $this->assertArrayNotHasKey('correct_option', $question->toArray());

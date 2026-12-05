@@ -50,6 +50,14 @@ class AdminPlacementController extends Controller
         return response()->json(['data' => $this->placement->adminPayload($model)]);
     }
 
+    public function updateAvailability(Request $request): JsonResponse
+    {
+        $this->authorize($request);
+        $data = $this->placement->validateInput($request->all(), ['paused' => ['required', 'boolean:strict']]);
+
+        return response()->json(['data' => $this->placement->setPause($this->id($request), $data['paused'])]);
+    }
+
     public function destroy(Request $request): JsonResponse
     {
         $this->authorize($request);

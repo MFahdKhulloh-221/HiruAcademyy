@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { PlacementRichText, PlacementTextEditor } from "@/components/placement-rich-text";
 import { placementText } from "@/lib/placement-rich-text";
 import { LuCircleCheck, LuCopy, LuSettings, LuTriangleAlert } from "react-icons/lu";
@@ -10,7 +11,7 @@ import { AdminMediaUpload } from "@/components/admin-media-upload";
 import { AdminDataTable, AdminDialog, AdminEmptyState, AdminFilterToolbar, AdminPageHeader, AdminSection, AdminShell, AdminStatusBadge, AdminTabs } from "@/components/admin-primitives";
 import type { PlacementQuestion, PlacementSettings } from "@/components/admin-placement-preview";
 import { useLearningRequest } from "@/components/learning-hooks";
-import { loadAdminPlacement, loadAdminPlacementLeads, saveAdminPlacement, saveAdminPlacementQuestion, placementQuestionView, deleteAdminPlacementQuestion } from "@/lib/admin-placement-api";
+import { loadAdminPlacement, loadAdminPlacementLeads, saveAdminPlacement, saveAdminPlacementQuestion, placementQuestionView, deleteAdminPlacementQuestion, setAdminPlacementPaused } from "@/lib/admin-placement-api";
 import { adminMediaUrl } from "@/lib/admin-media";
 import { studentWhatsAppUrl } from "@/lib/admin-whatsapp";
 import styles from "./admin-placement-builder.module.css";
@@ -50,6 +51,7 @@ export function AdminPlacementPrototype() {
 function PlacementEditor({ initial }: { initial: Awaited<ReturnType<typeof loadAdminPlacement>> }) {
   const [configId, setConfigId] = useState(initial.config?.id);
   const [settings, setSettings] = useState(initial.settings);
+  const [publication, setPublication] = useState(initial.config?.publication);
   const [settingsDraft, setSettingsDraft] = useState<PlacementSettings | null>(null);
   const [rows, setRows] = useState(initial.questions.map(question => ({ ...placementQuestionView(question), order: question.sort_order })));
   const [bankCategory, setBankCategory] = useState("");
@@ -78,7 +80,26 @@ function PlacementEditor({ initial }: { initial: Awaited<ReturnType<typeof loadA
   const currentLeadPage = Math.min(leadPage, leadPages);
   const pagedLeads = filteredLeads.slice((currentLeadPage - 1) * 10, currentLeadPage * 10);
   const selectedLead = leads.find(lead => lead.id === selectedLeadId) ?? null;
-  const ready = rows.filter(row => row.published && !questionError(row)).length;
+  const { status, valid_question_count: ready, minimum_questions: minimum, reason } = publication ?? { status: "unavailable" as const, valid_question_count: 0, minimum_questions: 15, reason: null };
+  const remaining = Math.max(0, minimum - ready);
+  const publicationLabel = status === "active" ? "Aktif" : status === "paused" ? "Dinonaktifkan Sementara" : "Belum Tersedia";
+  const publicationMessage = status === "active"
+    ? "Placement Test sudah aktif. Pengunjung website sudah dapat mengikuti tes. Seluruh soal aktif akan digunakan pada tes baru."
+    : status === "paused"
+      ? "Placement Test dinonaktifkan sementara. Pengunjung belum dapat memulai tes baru."
+      : !configId ? "Isi dan simpan Pengaturan Tes terlebih dahulu."
+        : reason === "invalid_config" ? "Lengkapi judul, deskripsi, dan durasi di Pengaturan Tes."
+          : remaining ? `Tambahkan ${remaining} soal lagi. Placement Test akan otomatis aktif setelah tersedia minimal ${minimum} soal siap pakai.` : "Periksa kembali Pengaturan Tes.";
+
+  async function toggleAvailability() {
+    if (!configId || busy) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const saved = await setAdminPlacementPaused(configId, status === "active");
+      setPublication(saved.publication);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Status Placement Test gagal diubah."); }
+    finally { setBusy(false); }
+  }
 
   async function copyWhatsApp(value: string) {
     setCopyMessage("");
@@ -95,7 +116,8 @@ function PlacementEditor({ initial }: { initial: Awaited<ReturnType<typeof loadA
     setDraft(null); setSettingsDraft(null); setDeleting(null); setSelectedLeadId(null); setError("");
   }
 
-  async function saveSettings(publish: boolean) {
+  async function saveSettings(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (!settingsDraft || busy) return;
     if (!settingsDraft.title.trim() || !settingsDraft.description.trim()) { setError("Judul dan deskripsi wajib diisi."); return; }
     const minutes = Number(settingsDraft.minutes);
@@ -103,9 +125,9 @@ function PlacementEditor({ initial }: { initial: Awaited<ReturnType<typeof loadA
     setBusy(true); setError("");
     try {
       const next = { ...settingsDraft, title: settingsDraft.title.trim(), description: settingsDraft.description.trim(), introHeading: settingsDraft.introHeading.trim() || settingsDraft.title.trim() };
-      const saved = await saveAdminPlacement(next, configId, publish);
-      setConfigId(saved.id); setSettings(next); setSettingsDraft(null);
-      setMessage(publish ? "Placement Test diterbitkan." : "Pengaturan disimpan sebagai Draft.");
+      const saved = await saveAdminPlacement(next, configId);
+      setConfigId(saved.id); setSettings(next); setSettingsDraft(null); setPublication(saved.publication);
+      setMessage("Pengaturan Placement Test disimpan.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Pengaturan gagal disimpan."); }
     finally { setBusy(false); }
   }
@@ -118,7 +140,9 @@ function PlacementEditor({ initial }: { initial: Awaited<ReturnType<typeof loadA
     setBusy(true); setError("");
     try {
       await saveAdminPlacementQuestion(draft, configId, draft.order);
+      setPublication(undefined);
       const fresh = await loadAdminPlacement();
+      setPublication(fresh.config?.publication);
       setRows(fresh.questions.map(question => ({ ...placementQuestionView(question), order: question.sort_order }))); setDraft(null); setMessage("Soal disimpan.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Soal gagal disimpan. Muat ulang sebelum mencoba lagi jika koneksi terputus."); }
     finally { setBusy(false); }
@@ -139,8 +163,22 @@ function PlacementEditor({ initial }: { initial: Awaited<ReturnType<typeof loadA
     {message && <p role="status">{message}</p>}
     <AdminTabs tabs={["Soal", "Hasil Placement Test"]} active={tab} onChange={setTab} label="Placement Test">
     {tab === "Soal" ? <>
-    <div className={styles.readinessRow}><section className={`${styles.summary} ${ready < 15 ? styles.warning : styles.ready}`} role="note" aria-label="Informasi kesiapan tes">{ready < 15 ? <LuTriangleAlert aria-hidden="true" /> : <LuCircleCheck aria-hidden="true" />}<p>{ready < 15 ? `Agar tes dapat tampil di halaman Placement Test, buat minimal 15 soal siap pakai. Saat ini ${ready} soal siap; tambahkan ${15 - ready} soal lagi.` : `${ready} soal siap. Semua soal aktif digunakan pada tes baru.`}</p></section>
-    </div>
+    <section className={`${styles.summary} ${styles.publication} ${status === "active" ? styles.ready : status === "unavailable" ? styles.warning : ""}`} aria-labelledby="placement-publication-title">
+      <h2 id="placement-publication-title">Status Placement Test</h2>
+      <div className={styles.publicationDetails} role="status">
+        {!publication && configId ? <p>{busy ? "Memeriksa status…" : "Status belum dapat dipastikan. Muat ulang halaman untuk memeriksa."}</p> : <>
+          <p className={styles.publicationLabel}>{status === "active" ? <LuCircleCheck aria-hidden="true" /> : <LuTriangleAlert aria-hidden="true" />}<strong>{publicationLabel}</strong></p>
+          <p>{ready}/{minimum} soal siap pakai</p>
+          <progress className={styles.progress} aria-label="Kesiapan soal Placement Test" aria-valuetext={`${ready} soal siap pakai, minimal ${minimum}`} max={minimum} value={Math.min(ready, minimum)} />
+          <p>{publicationMessage}</p>
+          {status === "paused" && !publication?.can_reactivate && <p>{remaining ? `Tambahkan ${remaining} soal siap pakai sebelum mengaktifkan kembali.` : "Lengkapi Pengaturan Tes sebelum mengaktifkan kembali."}</p>}
+        </>}
+      </div>
+      <div className={styles.actions}>
+        {status !== "unavailable" && <button type="button" className="button button-secondary" disabled={busy || (status === "paused" && !publication?.can_reactivate)} onClick={toggleAvailability}>{status === "paused" ? "Aktifkan Kembali" : "Nonaktifkan Sementara"}</button>}
+        <Link href="/placement" className="button button-secondary">Lihat Halaman Publik</Link>
+      </div>
+    </section>
     <section aria-label="Kelompok bank soal" className={`${styles.summary} ${styles.bank}`}>
       <div className={styles.content}>
         <h2>Bank Soal</h2>
@@ -239,16 +277,16 @@ function PlacementEditor({ initial }: { initial: Awaited<ReturnType<typeof loadA
     </AdminDialog>
 
     <AdminDialog open={Boolean(settingsDraft)} title="Pengaturan Tes" close={close}>
-      {settingsDraft && <form className={`admin-prototype-form ${styles.form}`} onSubmit={event => { event.preventDefault(); void saveSettings(false); }}>
+      {settingsDraft && <form className={`admin-prototype-form ${styles.form}`} onSubmit={saveSettings}>
         <fieldset disabled={busy} className={styles.fields}>
           <label className="admin-field">Judul<input value={settingsDraft.title} maxLength={255} onChange={event => setSettingsDraft({ ...settingsDraft, title: event.target.value })} required /></label>
           <label className="admin-field">Deskripsi<textarea rows={3} value={settingsDraft.description} onChange={event => setSettingsDraft({ ...settingsDraft, description: event.target.value })} required /></label>
           <label className="admin-field">Durasi total (menit)<input type="number" min="1" max="2147483647" step="1" value={settingsDraft.minutes} onChange={event => setSettingsDraft({ ...settingsDraft, minutes: event.target.value })} required /><small>Durasi keseluruhan tes, bukan per soal.</small></label>
           <label className="admin-field">Jumlah soal aktif (otomatis)<input readOnly value={ready} /></label>
-          <p>Minimal 15 soal valid untuk menerbitkan tes.</p>
+          <p>Placement Test otomatis tersedia saat pengaturan lengkap dan minimal {minimum} soal siap pakai, kecuali sedang dinonaktifkan sementara.</p>
         </fieldset>
         {error && <p role="alert">{error}</p>}
-        <div className={styles.actions}><button type="submit" className="button button-secondary" disabled={busy}>Simpan</button><button type="button" className="button button-primary" disabled={busy || ready < 15} onClick={() => void saveSettings(true)}>Terbitkan</button></div>
+        <div className={styles.actions}><button type="button" className="button button-secondary" disabled={busy} onClick={close}>Batal</button><button type="submit" className="button button-primary" disabled={busy}>{busy ? "Menyimpan…" : "Simpan Pengaturan"}</button></div>
       </form>}
     </AdminDialog>
 
@@ -258,8 +296,12 @@ function PlacementEditor({ initial }: { initial: Awaited<ReturnType<typeof loadA
       <div className={styles.actions}><button type="button" className="button button-secondary" disabled={busy} onClick={close}>Batal</button><button type="button" className="button button-primary" disabled={busy} onClick={async () => {
         if (!deleting || busy) return;
         setBusy(true); setError("");
-        try { await deleteAdminPlacementQuestion(deleting.id); setRows(current => current.filter(row => row.id !== deleting.id)); setDeleting(null); setMessage("Soal dihapus dari bank."); }
-        catch (cause) { setError(cause instanceof Error ? cause.message : "Soal gagal dihapus."); }
+        try {
+          await deleteAdminPlacementQuestion(deleting.id);
+          setRows(current => current.filter(row => row.id !== deleting.id)); setDeleting(null); setMessage("Soal dihapus dari bank.");
+          setPublication(undefined);
+          setPublication((await loadAdminPlacement()).config?.publication);
+        } catch (cause) { setError(cause instanceof Error ? cause.message : "Soal gagal dihapus."); }
         finally { setBusy(false); }
       }}>{busy ? "Menghapus…" : "Hapus Soal"}</button></div></div>
     </AdminDialog>

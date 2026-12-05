@@ -112,6 +112,7 @@ Route::prefix('api')->middleware(['throttle:api', AuthenticateSession::class])->
             Route::patch("$resource/{content}", [AdminPlacementController::class, 'update'])->whereNumber('content')->defaults('resource', $resource);
             Route::delete("$resource/{content}", [AdminPlacementController::class, 'destroy'])->whereNumber('content')->defaults('resource', $resource);
         }
+        Route::patch('placement-configs/{content}/availability', [AdminPlacementController::class, 'updateAvailability'])->whereNumber('content');
         Route::post('placement-configs/{config}/preview', [PublicPlacementController::class, 'preview'])->whereNumber('config');
         Route::get('placement-previews/{attempt}', [PublicPlacementController::class, 'show'])->whereNumber('attempt');
         Route::put('placement-previews/{attempt}/answers', [PublicPlacementController::class, 'save'])->whereNumber('attempt');

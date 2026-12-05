@@ -15,7 +15,7 @@ class PublicPlacementController extends Controller
 
     public function index(): JsonResponse
     {
-        return response()->json(['data' => $this->placement->publicPayload($this->placement->published())]);
+        return response()->json(['data' => $this->placement->publicPayload()]);
     }
 
     public function current(Request $request): JsonResponse

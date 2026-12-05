@@ -26,7 +26,13 @@ class PlacementService
 
     public const LEVELS = ['N5', 'N4', 'N3', 'N2', 'N1'];
 
-    private const CONFIG_FIELDS = ['id', 'title', 'intro_heading', 'duration_minutes', 'description', 'question_count'];
+    private const CONFIG_REQUIRED_FIELDS = ['title', 'intro_heading', 'duration_minutes', 'description'];
+
+    private const CONFIG_FIELDS = ['id', ...self::CONFIG_REQUIRED_FIELDS, 'question_count'];
+
+    private const MINIMUM_QUESTIONS = 15;
+
+    public const PAUSE_SECTION = 'placement_availability';
 
     private const QUESTION_FIELDS = ['id', 'prompt', 'options', 'category', 'level', 'passage', 'sort_order', 'image_url', 'audio_url'];
 
@@ -125,7 +131,6 @@ class PlacementService
                     $previous = $rule['maxScore'];
                 }
                 $locked->fill([...$data, 'recommendation_rules' => $rules])->save();
-                $this->assertPublishable($locked);
             } else {
                 $parentId = $model?->placement_config_id ?? $data['placement_config_id'];
                 if ($model && isset($data['placement_config_id']) && (int) $data['placement_config_id'] !== $parentId) {
@@ -139,13 +144,6 @@ class PlacementService
 
             return $locked->fresh();
         }, 3);
-    }
-
-    public function assertPublishable(PlacementConfig $config): void
-    {
-        if ($config->status === 'published') {
-            $this->assertCoverage($config);
-        }
     }
 
     public function delete(Model $model): void
@@ -175,9 +173,13 @@ class PlacementService
 
     public function adminPayload(Model $model): array
     {
-        return $model instanceof PlacementConfig
-            ? [...$model->only([...self::CONFIG_FIELDS, 'status']), 'question_count' => $this->validBank($model)->count(), 'recommendation_rules' => $this->recommendationRules($model->recommendation_rules ?? [], $model->id), 'availability' => $this->availability($model)]
-            : $model->only([...self::QUESTION_FIELDS, 'placement_config_id', 'correct_option', 'explanation', 'status']);
+        if (! ($model instanceof PlacementConfig)) {
+            return $model->only([...self::QUESTION_FIELDS, 'placement_config_id', 'correct_option', 'explanation', 'status']);
+        }
+
+        $bank = $this->validBank($model);
+
+        return [...$model->only([...self::CONFIG_FIELDS, 'status']), 'question_count' => $bank->count(), 'recommendation_rules' => $this->recommendationRules($model->recommendation_rules ?? [], $model->id), 'availability' => $this->availability($model, $bank), 'publication' => $this->publication($model, $bank->count())];
     }
 
     private function publicQuestion(array $question): array
@@ -192,16 +194,63 @@ class PlacementService
         return $item;
     }
 
-    public function published(): PlacementConfig
+    private function latestConfig(bool $lock = false): ?PlacementConfig
     {
-        return PlacementConfig::where('status', 'published')->orderByDesc('id')->firstOrFail();
+        return PlacementConfig::query()->orderByDesc('id')->when($lock, fn ($query) => $query->lockForUpdate())->first();
     }
 
-    public function publicPayload(PlacementConfig $config): array
+    public function publicPayload(): array
     {
-        $count = $this->validBank($config)->count();
+        $config = $this->latestConfig();
+        $count = $config ? $this->validBank($config)->count() : 0;
+        $publication = $this->publication($config, $count);
+        $fields = $config?->only(self::CONFIG_FIELDS) ?? ['id' => null, 'title' => 'Placement Test', 'intro_heading' => '', 'duration_minutes' => null, 'description' => ''];
 
-        return [...$config->only(self::CONFIG_FIELDS), 'question_count' => $count, 'adaptive' => false, 'question_limit' => $count, 'is_ready' => $count >= 15, 'questions' => []];
+        return [...$fields, 'question_count' => $count, 'adaptive' => false, 'question_limit' => $count, 'is_ready' => $publication['status'] === 'active', 'questions' => [], 'publication' => $publication];
+    }
+
+    public function setPause(string $configId, bool $paused): array
+    {
+        return DB::transaction(function () use ($configId, $paused) {
+            $config = $this->latestConfig(lock: true);
+            abort_unless($config && (string) $config->id === $configId, 409, 'Konfigurasi Placement Test sudah berubah.');
+            if (! $paused) {
+                $reason = $this->readinessReason($config, $this->validBank($config)->count());
+                if ($reason !== null) {
+                    throw ValidationException::withMessages(['availability' => $reason === 'invalid_config'
+                        ? 'Lengkapi konfigurasi Placement Test sebelum mengaktifkan kembali.'
+                        : 'Terbitkan minimal '.self::MINIMUM_QUESTIONS.' soal valid sebelum mengaktifkan kembali.']);
+                }
+            }
+
+            $now = now();
+            DB::table('admin_settings')->upsert([
+                ['section' => self::PAUSE_SECTION, 'value' => json_encode(['paused' => $paused], JSON_THROW_ON_ERROR), 'created_at' => $now, 'updated_at' => $now],
+            ], ['section'], ['value', 'updated_at']);
+
+            return $this->adminPayload($config);
+        }, 3);
+    }
+
+    private function publication(?PlacementConfig $config, int $count): array
+    {
+        $value = $config ? DB::table('admin_settings')->where('section', self::PAUSE_SECTION)->value('value') : null;
+        $paused = (json_decode($value ?? '{}', true)['paused'] ?? false) === true;
+        $reason = $this->readinessReason($config, $count);
+
+        return ['status' => $paused ? 'paused' : ($reason === null ? 'active' : 'unavailable'), 'valid_question_count' => $count, 'minimum_questions' => self::MINIMUM_QUESTIONS, 'reason' => $paused ? 'manual_pause' : $reason, 'can_reactivate' => $paused && $reason === null];
+    }
+
+    private function readinessReason(?PlacementConfig $config, int $count): ?string
+    {
+        $rules = array_intersect_key($this->rules('placement-configs', false), array_flip(self::CONFIG_REQUIRED_FIELDS));
+
+        return match (true) {
+            $config === null => 'missing_config',
+            Validator::make($config->only(self::CONFIG_REQUIRED_FIELDS), $rules)->fails() => 'invalid_config',
+            $count < self::MINIMUM_QUESTIONS => 'insufficient_questions',
+            default => null,
+        };
     }
 
     private function assertStudent(Request $request): void
@@ -265,16 +314,14 @@ class PlacementService
                     return $existing;
                 }
             }
-            $config = PlacementConfig::whereKey($this->published()->id)->lockForUpdate()->firstOrFail();
-            abort_unless($config->status === 'published', 404);
-            try {
-                $this->assertCoverage($config);
-            } catch (ValidationException) {
-                throw ValidationException::withMessages([
-                    'availability' => 'Placement Test sedang disiapkan. Silakan coba lagi nanti.',
-                ]);
+            $config = $this->latestConfig(lock: true);
+            $questions = $config ? $this->validBank($config) : collect();
+            $publication = $this->publication($config, $questions->count());
+            if ($publication['status'] !== 'active') {
+                throw ValidationException::withMessages(['availability' => $publication['status'] === 'paused'
+                    ? 'Placement Test dijeda sementara. Silakan coba lagi nanti.'
+                    : 'Placement Test sedang disiapkan. Silakan coba lagi nanti.']);
             }
-            $questions = $this->validBank($config);
             $grading = [];
             foreach ($questions as $question) {
                 $grading[$question->id] = $question->correct_option;
@@ -479,9 +526,9 @@ class PlacementService
         })->values();
     }
 
-    public function availability(PlacementConfig $config): array
+    public function availability(PlacementConfig $config, ?Collection $bank = null): array
     {
-        $bank = $this->validBank($config);
+        $bank ??= $this->validBank($config);
         $availability = [];
         foreach (self::LEVELS as $level) {
             foreach (self::CATEGORIES as $category) {
@@ -494,9 +541,9 @@ class PlacementService
 
     public function missingCoverage(PlacementConfig $config): array
     {
-        $missing = max(0, 15 - $this->validBank($config)->count());
+        $missing = max(0, self::MINIMUM_QUESTIONS - $this->validBank($config)->count());
 
-        return ['total' => $missing, 'details' => $missing ? ["Minimum 15 soal valid; kurang {$missing} soal"] : []];
+        return ['total' => $missing, 'details' => $missing ? ['Minimum '.self::MINIMUM_QUESTIONS." soal valid; kurang {$missing} soal"] : []];
     }
 
     public function assertCoverage(PlacementConfig $config): void
