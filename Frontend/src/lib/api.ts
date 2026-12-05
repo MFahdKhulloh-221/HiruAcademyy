@@ -21,7 +21,6 @@ const fieldMessages: Record<string, string> = {
 };
 
 const learningMessages: Record<string, string> = {
-  "Program memiliki relasi atau histori. Gunakan Nonaktifkan.": "Program tidak dapat dihapus karena masih memiliki paket, materi, transaksi, atau riwayat terkait. Ubah status menjadi Nonaktif untuk menghentikan penggunaannya.",
   "Chapter has Checkpoint questions and cannot be deleted.": "Chapter tidak dapat dihapus karena masih terhubung dengan soal Checkpoint. Periksa soal terkait terlebih dahulu.",
   "Chapter has retained learning attempts and cannot be deleted.": "Chapter memiliki riwayat pengerjaan siswa. Penghapusan permanen memerlukan konfirmasi tambahan.",
   "Chapter number already exists in this program.": "Nomor chapter sudah digunakan pada program ini. Pilih nomor lain.",

@@ -5,9 +5,9 @@ import type { ServerAttempt } from "../src/lib/assessment-attempt";
 const active: LearningProgram = { id: 1, code: "n5", slug: "n5", name: "JLPT N5", family: "jlpt" };
 // Inactive state is represented by public omission, not a made-up learning API field.
 const inactive: LearningProgram = { id: 4, code: "n2", slug: "n2", name: "JLPT N2", family: "jlpt" };
-const chapter: CanonicalChapter = { id: 49, chapter_number: 2, title: "Existing N2 chapter", sort_order: 0, access: "full", modules: [{ id: 51, title: "Existing N2 grammar", module_type: "grammar", file_url: null, sort_order: 0 }] };
+const chapter: CanonicalChapter = { id: 49, chapter_number: 2, display_number: 1, title: "Existing N2 chapter", sort_order: 0, access: "full", modules: [{ id: 51, title: "Existing N2 grammar", module_type: "grammar", file_url: null, sort_order: 0 }] };
 const progress: ChapterProgress = { chapter_id: 49, activities: { module: { total: 1, completed: 0, complete: false }, reading: { total: 1, completed: 0, complete: false } }, mini_unlocked: false };
-const material: LibraryModule = { id: "module-51", resource_id: 51, category: "Tata Bahasa", title: "Existing N2 grammar", description: "Material from existing grant", level: "N2", program: inactive, chapter: { id: 49, chapter_number: 2, title: chapter.title }, href: "/learn/n2/chapter-2/grammar", locked: false };
+const material: LibraryModule = { id: "module-51", resource_id: 51, category: "Tata Bahasa", title: "Existing N2 grammar", description: "Material from existing grant", level: "N2", program: inactive, chapter: { id: 49, chapter_number: 2, display_number: 1, title: chapter.title }, href: "/learn/n2/chapter-2/grammar", locked: false };
 const attemptPath = "/api/student/programs/4/chapters/49/attempts";
 
 async function mockInactiveProgram(page: Page, grant: "entitled" | "none" | "expired" = "entitled") {

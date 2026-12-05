@@ -3,10 +3,16 @@ import { expect, test } from "./canonical-fixture";
 test("program actions stay compact and visibility does not deactivate program", async ({ page }) => {
   const program = { id: 90, name: "SSW", slug: "ssw", family: "ssw", description: "Persiapan SSW", sort_order: 0, status: "active", show_on_programs: true };
   const writes: unknown[] = [];
-  await page.route("**/api/admin/programs", route => route.fulfill({ json: { data: [program] } }));
+  let deleted = false;
+  await page.route("**/api/admin/programs", route => route.fulfill({ json: { data: deleted ? [] : [program] } }));
   await page.route("**/api/admin/programs/90", async route => {
     const body = route.request().postDataJSON();
     writes.push(body);
+    if (route.request().method() === "DELETE") {
+      deleted = true;
+      await route.fulfill({ json: { data: null } });
+      return;
+    }
     Object.assign(program, body);
     await route.fulfill({ json: { data: program } });
   });
@@ -27,8 +33,12 @@ test("program actions stay compact and visibility does not deactivate program", 
   const confirmation = page.getByRole("dialog", { name: "Hapus Program?", exact: true });
   const cancel = confirmation.getByRole("button", { name: "Batal", exact: true });
   const remove = confirmation.getByRole("button", { name: "Hapus Permanen", exact: true });
-  await expect(cancel).toBeVisible();
+  await expect(cancel).toBeFocused();
   await expect(remove).toBeVisible();
+  const warning = confirmation.getByText(/^Peringatan:/);
+  await expect(warning).toContainText("Data tidak dapat dipulihkan.");
+  await expect(warning).toHaveCSS("color", "rgb(0, 0, 0)");
+  await expect(warning).toHaveCSS("font-weight", "700");
   const bounds = await confirmation.boundingBox();
   for (const button of [cancel, remove]) {
     const box = await button.boundingBox();
@@ -38,4 +48,13 @@ test("program actions stay compact and visibility does not deactivate program", 
   }
   await cancel.click();
   expect(writes).toEqual([{ show_on_programs: false }]);
+  await row.getByRole("button", { name: "Hapus program SSW", exact: true }).click();
+  await remove.click();
+  const success = page.getByRole("status").filter({ hasText: "Program berhasil dihapus" });
+  await expect(success).toContainText("SSW");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(row).toHaveCount(0);
+  expect(writes).toEqual([{ show_on_programs: false }, { confirmation: true }]);
+  await page.getByRole("button", { name: "Tutup notifikasi" }).click();
+  await expect(success).toHaveCount(0);
 });
