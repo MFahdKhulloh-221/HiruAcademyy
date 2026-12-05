@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { FiCheckCircle, FiX } from "react-icons/fi";
 import { AdminDataTable, AdminDialog, AdminStatusBadge } from "@/components/admin-primitives";
 import { useContent } from "@/lib/public-content-api";
 import { apiRequest } from "@/lib/api";
@@ -17,7 +18,9 @@ export function AdminPrograms() {
   const [deleting, setDeleting] = useState<Program | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const cancelDelete = useRef<HTMLButtonElement>(null);
   const [message, setMessage] = useState("");
+  const [deletedName, setDeletedName] = useState<string | null>(null);
 
   async function mutate(path: string, method: string, body?: object) {
     if (pending.current) return;
@@ -26,6 +29,7 @@ export function AdminPrograms() {
     setMessage("");
     try {
       await apiRequest(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) });
+      if (method === "DELETE" && deleting) setDeletedName(deleting.name);
       setDraft(null);
       setDeleting(null);
       reload();
@@ -85,13 +89,23 @@ export function AdminPrograms() {
         <button type="submit" className="button button-primary" disabled={busy}>Simpan</button>
       </form>}
     </AdminDialog>
-    <AdminDialog open={Boolean(deleting)} title="Hapus Program?" className={styles.deleteDialog} close={() => { if (!busy) setDeleting(null); }} closeOnBackdrop={!busy} actions={<>
-      <button type="button" className="button" disabled={busy} onClick={() => setDeleting(null)}>Batal</button>
-      <button type="button" className={`button ${styles.confirmDelete}`} disabled={busy} onClick={() => deleting && void mutate(`/api/admin/programs/${deleting.id}`, "DELETE")}>{busy ? "Menghapus…" : "Hapus Permanen"}</button>
+    <AdminDialog open={Boolean(deleting)} title="Hapus Program?" className={styles.deleteDialog} initialFocusRef={cancelDelete} close={() => { if (!busy) setDeleting(null); }} closeOnBackdrop={!busy} actions={<>
+      <button ref={cancelDelete} type="button" className="button" disabled={busy} onClick={() => setDeleting(null)}>Batal</button>
+      <button type="button" className={`button ${styles.confirmDelete}`} disabled={busy} onClick={() => deleting && void mutate(`/api/admin/programs/${deleting.id}`, "DELETE", { confirmation: true })}>{busy ? "Menghapus…" : "Hapus Permanen"}</button>
     </>}>
       <p>Hapus permanen <strong>{deleting?.name}</strong>?</p>
-      <p>Program yang sudah digunakan atau memiliki riwayat belajar dan transaksi tidak bisa dihapus. Jika program tidak ingin digunakan lagi, klik Edit lalu pilih status Nonaktif. Data tetap tersimpan.</p>
+      <p><strong className={styles.deleteWarning}>Peringatan: Paket, materi, akses siswa, riwayat belajar, serta invoice, komisi, dan pencairan yang hanya terkait program ini akan dihapus permanen, termasuk invoice yang sudah dibayar. Data tidak dapat dipulihkan.</strong></p>
+      <p>Penghapusan tidak mengembalikan dana. Pilih status Nonaktif jika hanya ingin menghentikan penggunaan program tanpa menghapus data.</p>
       {message && <p role="alert">{message}</p>}
     </AdminDialog>
+    <div className={deletedName === null ? undefined : styles.successToast}>
+      <div role="status" className={styles.successMessage}>
+        {deletedName !== null && <>
+          <FiCheckCircle aria-hidden="true" size={20} />
+          <div><strong>Program berhasil dihapus</strong><p>{deletedName}</p></div>
+        </>}
+      </div>
+      {deletedName !== null && <button type="button" aria-label="Tutup notifikasi" onClick={() => setDeletedName(null)}><FiX aria-hidden="true" size={18} /></button>}
+    </div>
   </section>;
 }

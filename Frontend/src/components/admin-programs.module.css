@@ -27,9 +27,18 @@
 .workspace :global(button:focus-visible), .workspace input:focus-visible { outline: 2px solid #954900; outline-offset: 3px; }
 .deleteDialog :global(.admin-dialog-content) { display: grid; gap: 12px; }
 .deleteDialog :global(.admin-dialog-content) p { margin: 0; line-height: 1.65; overflow-wrap: anywhere; }
+.deleteWarning { color: #000; font-weight: 700; }
 .deleteDialog > footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 12px; }
 .deleteDialog > footer :global(.button) { flex: 0 0 auto; min-width: 100px; min-height: 44px; padding: 12px 20px; white-space: nowrap; word-break: normal; overflow-wrap: normal; }
 .deleteDialog > footer .confirmDelete { background: #ae2929; color: #fff; border-color: #ae2929; }
+.successToast { position: fixed; z-index: 999; inset-inline-end: 16px; inset-block-end: max(16px, env(safe-area-inset-bottom)); width: min(360px, calc(100% - 32px)); display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; padding: 8px; border: 1px solid #b8d8c0; border-radius: 12px; background: #f0f8f1; color: #285b32; box-shadow: 0 8px 24px #151c271a; }
+.successMessage { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.successToast .successMessage { padding: 8px; }
+.successMessage svg { flex: none; }
+.successMessage strong { font-weight: 600; }
+.successMessage p { margin: 4px 0 0; color: #374b3c; font-size: 14px; overflow-wrap: anywhere; }
+.successToast button { display: grid; place-items: center; flex: 0 0 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+.successToast button:hover { background: #e2efe4; }
 @media (max-width: 639px) {
   .toolbar { align-items: stretch; flex-direction: column; }
   .toolbar > :global(.button) { width: 100%; }

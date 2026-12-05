@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Resources\LearningProgramResource;
 use App\Models\Program;
 use App\Models\ProgramOffer;
+use App\Services\ProgramPurgeService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -110,19 +111,18 @@ class ProgramController extends Controller
         return response()->json(['data' => $program]);
     }
 
-    public function destroy(Program $program): JsonResponse
+    public function destroy(Request $request, Program $program, ProgramPurgeService $purge): JsonResponse
     {
+        $request->validate(['confirmation' => ['required', 'accepted']]);
+
         try {
-            $this->locked(function () use ($program) {
-                // Restrictive foreign keys reject deletion of any referenced program, including races.
-                $program = Program::query()->findOrFail($program->id);
-                if ($program->delete()) {
-                    $this->normalizeOrder(Program::query()->orderBy('sort_order')->orderBy('id')->pluck('id')->all());
-                }
+            $this->locked(function () use ($program, $purge) {
+                $purge->delete($program);
+                $this->normalizeOrder(Program::query()->orderBy('sort_order')->orderBy('id')->pluck('id')->all());
             });
         } catch (QueryException $error) {
-            if (in_array((string) $error->getCode(), ['23503', '23000'], true)) {
-                throw ValidationException::withMessages(['program' => 'Program memiliki relasi atau histori. Gunakan Nonaktifkan.']);
+            if ((string) $error->getCode() === '23503') {
+                abort(409, 'Penghapusan dibatalkan karena ada data terkait yang belum dapat dihapus. Tidak ada data yang berubah.');
             }
             throw $error;
         }
