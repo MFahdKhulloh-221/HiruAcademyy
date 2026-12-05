@@ -11,7 +11,14 @@ type Question = AssessmentImage & { passage_id?: number | null; instruction?: st
 export type TryOutCollection = { id: number; year: number; sort_order: number };
 const collectionsPath = "/api/admin/try-out-collections";
 export async function loadTryOutCollections(signal?: AbortSignal) {
-  return (await apiRequest<{ data: TryOutCollection[] }>(collectionsPath, { signal })).data;
+  try {
+    return (await apiRequest<{ data: TryOutCollection[] }>(collectionsPath, { signal })).data;
+  } catch (cause) {
+    if (cause instanceof ApiError && cause.status >= 500) {
+      throw new ApiError(cause.status, {}, `Server mengembalikan HTTP ${cause.status}. Periksa log Laravel dan status migration koleksi Try Out.`);
+    }
+    throw cause;
+  }
 }
 export async function saveTryOutCollection(id: number | undefined, settings: Partial<Pick<TryOutCollection, "year" | "sort_order">>) {
   return (await apiRequest<{ data: TryOutCollection[] }>(id === undefined ? collectionsPath : `${collectionsPath}/${id}`, { method: id === undefined ? "POST" : "PATCH", body: JSON.stringify(settings) })).data;
