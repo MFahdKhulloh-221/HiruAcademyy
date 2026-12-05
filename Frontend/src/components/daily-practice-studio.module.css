@@ -63,13 +63,13 @@
 .builder[data-assessment-kind] :global(.button-primary), .reports :global(.button-primary) {
   background: var(--daily-orange);
   border-color: var(--daily-orange);
-  color: #162c46;
+  color: var(--action-primary-text);
   font-weight: 700;
 }
-.builder[data-assessment-kind] :global(.button-primary:hover), .reports :global(.button-primary:hover) {
-  background: #162c46;
-  border-color: #162c46;
-  color: #fff;
+.builder[data-assessment-kind] :global(.button-primary:hover:not(:disabled, [aria-disabled="true"])), .reports :global(.button-primary:hover:not(:disabled, [aria-disabled="true"])) {
+  background: var(--action-primary-hover);
+  border-color: var(--action-primary-hover);
+  color: var(--action-primary-text);
 }
 .builder[data-assessment-kind] :is(input:not([type=radio]):not([type=checkbox]), select, textarea),
 .builder[data-assessment-kind] :global(.placement-text-editor),

@@ -152,7 +152,7 @@ export function StudentDashboard({
               </div>
               {!gamification.data && !gamification.error && <LoadingSkeleton variant="stats" rows={1} label="Memuat progres…" />}
               {gamification.error && <p role="alert">{gamification.error} <button type="button" className="button button-secondary" onClick={gamification.retry}>Coba Lagi</button></p>}
-              {gamification.data && <><div className="gamification-metrics"><span><strong>{gamification.data.weekly_xp.toLocaleString("id-ID")} XP</strong>XP Mingguan</span><span><strong>{gamification.data.streak_days}</strong>Hari Streak</span></div><div className="gamification-challenge"><GamificationChallenge challenge={gamification.data.challenge} /></div></>}
+              {gamification.data && <><div className="gamification-metrics"><span><strong>{gamification.data.total_xp.toLocaleString("id-ID")} XP</strong>Total XP</span><span><strong>{gamification.data.streak_days}</strong>Hari Streak</span></div><div className="gamification-challenge"><GamificationChallenge challenge={gamification.data.challenge} /></div></>}
             </section>
 
             <section className="dash-leaderboard-section dashboard-bento-leaderboard">

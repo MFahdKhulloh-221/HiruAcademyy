@@ -26,6 +26,6 @@ export function LearningDashboard() {
   data.config.continue.progress = `${percent}%`;
   data.config.continue.progressPercent = percent;
   data.config.continue.detail = `${chapters.reduce((sum, item) => sum + (item.progress.activities.module?.completed ?? 0), 0)} modul`;
-  const nextEntry = chapters.find(item => item.program.id === next?.program.id && item.chapter.chapter_number > next.chapter.chapter_number);
+  const nextEntry = chapters.find(item => item.program.id === next?.program.id && item.chapter.display_number > next.chapter.display_number);
   return <StudentDashboard data={data} previewEnabled={false} practiceRecommendations={<DashboardJourneyRecommendation key={next?.chapter.id ?? "empty"} entry={next} nextEntry={nextEntry} />} />;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FiArrowLeft, FiBookOpen, FiCheckCircle, FiEdit3, FiHeadphones, FiType } from "react-icons/fi";
 import { StudentNavigation } from "@/components/student-navigation";
@@ -20,7 +21,15 @@ const errorMessage = (_error: unknown) => "Permintaan belum berhasil. Periksa ko
 
 export function PracticeScreen({ membership, resolvedCatalog }: { membership: Membership; resolvedCatalog?: LearningCatalog }) {
   void resolvedCatalog;
-  const [category, setCategory] = useState("all");
+  const requestedCategory = useSearchParams().get("category");
+  const category = requestedCategory && Object.hasOwn(dailyPracticeCategories, requestedCategory) ? requestedCategory : "all";
+
+  function setCategory(value: string) {
+    const url = new URL(window.location.href);
+    if (value === "all") url.searchParams.delete("category");
+    else url.searchParams.set("category", value);
+    window.history.replaceState(null, "", url);
+  }
   const [level, setLevel] = useState("all");
   const [items, setItems] = useState<DailyPractice[]>();
   const [error, setError] = useState("");
@@ -152,7 +161,7 @@ export function PracticeScreen({ membership, resolvedCatalog }: { membership: Me
   return <div className="supporting-shell student-shell">
     <StudentNavigation membership={membership} />
     <div className="supporting-body">
-      <StudentTopbar membership={membership} />
+      <StudentTopbar membership={membership} backToDashboard breadcrumbs={selected ? [{ label: "Latihan Harian", onSelect: () => back(), disabled: busy }, { label: selected.title }] : undefined} />
     <main className={`supporting-main practice-page ${styles.page}`}>
       {!selected && <header><h1>Latihan Harian</h1><p>Tingkatkan kemampuan bahasa Jepang dengan latihan sesuai kategori pilihanmu. Kerjakan kapan saja tanpa batas waktu.</p></header>}
       {error && <div role="alert">{error} <button type="button" onClick={() => {

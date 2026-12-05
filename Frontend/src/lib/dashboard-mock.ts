@@ -154,7 +154,7 @@ const configs: Record<Membership, DashboardConfig> = {
     quickActions: quickActionsFor("lms"),
     leaderboard: defaultLeaderboard,
     progressSummary: [
-      { label: "XP Mingguan", value: "9.120 XP" },
+      { label: "Total XP", value: "9.120 XP" },
       { label: "Streak Belajar", value: "12 hari" },
       { label: "Modul Selesai", value: "26 modul" },
     ],

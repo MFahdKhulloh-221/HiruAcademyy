@@ -13,6 +13,9 @@
 .item strong { display: block; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .panel p { margin: 4px 0 0; color: #595e70; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
 .start { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; flex-shrink: 0; padding: 10px 14px; border: 1px solid #e5bc9a; border-radius: 10px; background: white; color: #954900; font-size: 12px; font-weight: 700; text-decoration: none; }
+@media (hover: hover) {
+  .start:hover { background: var(--action-secondary-hover); color: var(--navy); }
+}
 .start:focus-visible { outline: 3px solid #954900; outline-offset: 3px; }
 @media (max-width: 639px) { .panel { margin: 0 16px 16px; } .item { flex-direction: column; align-items: stretch; gap: 10px; } .start { align-self: flex-start; } }
 
@@ -26,6 +29,7 @@
 .actions .start { order: 2; margin-left: auto; background: #f48220; color: #5a2a00; border-color: #f48220; }
 .shuffle { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 8px; border: 0; background: transparent; color: #954900; font: inherit; font-size: 12px; cursor: pointer; }
 .shuffle:focus-visible { outline: 3px solid #954900; outline-offset: 2px; }
+.journeyPanels .panel:not(.mini) :is(.heading, .item, .shuffle) > svg { color: #f48220; }
 .mini { background: #f3f5fb; border-color: #dce2ee; }
 .mini progress { display: block; width: 100%; height: 10px; margin: 10px 0; accent-color: #954900; }
 .mini .start { margin-top: 12px; }
