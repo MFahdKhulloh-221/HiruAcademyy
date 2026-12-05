@@ -50,6 +50,21 @@
 .checkpoint-readable-content .placement-rich-content u { text-decoration: underline; text-underline-offset: .15em; }
 .checkpoint-readable-content .placement-rich-content rt { font-size: .55em; line-height: 1; font-weight: 400; }
 
+.mini-answer-check .mini-answer-check-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  padding: 8px 12px;
+  border: 1px solid #D5DAE3;
+  border-radius: 12px;
+  background: #FFFFFF;
+  color: #222F42;
+}
+
+.mini-answer-check-timer span { display: block; font-size: 12px; }
+.mini-answer-check-timer strong { display: block; font-size: 18px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+
 .tryout-active-session {
   display: grid;
   gap: .5rem;
